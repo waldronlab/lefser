@@ -121,9 +121,19 @@ test_that("ldaFunction correctly identifies classes and calculates scores", {
 
     expect_type(lda_scores, "double")
     expect_named(lda_scores, c("feature1", "feature2"))
+    ## feature1 is enriched in the first level (A) and feature2 in the second
+    ## (B); the two are mirror images, so scores have equal magnitude
     expect_equal(
         lda_scores,
-        c(feature1 = 0, feature2 = 9),
+        c(feature1 = -9, feature2 = 9),
         tolerance = 1e-8
     )
+
+    ## Reversing the factor levels flips the sign only (#104)
+    rev_data <- test_data
+    rev_data$class <- factor(rev_data$class, levels = c("B", "A"))
+    rev_scores <- lefser:::ldaFunction(
+        data = rev_data, classes = levels(rev_data$class)
+    )
+    expect_equal(rev_scores, -lda_scores, tolerance = 1e-8)
 })

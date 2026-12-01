@@ -1,3 +1,12 @@
+# lefser 1.24.1
+
+## Minor improvements and bug fixes
+
+* Fixed `ldaFunction()` adding the signed class-mean difference to the unsigned
+LDA coefficient, which shrank or flipped the scores of features enriched in the
+reference class; scores no longer depend on the factor level order
+(@JamesYang1209, #104)
+
 # lefser 1.22.0
 
 ## Minor improvements and bug fixes
