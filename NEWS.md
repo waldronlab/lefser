@@ -2,6 +2,10 @@
 
 ## Minor improvements and bug fixes
 
+* Fixed `ldaFunction()` adding the signed class-mean difference to the unsigned
+LDA coefficient, which shrank or flipped the scores of features enriched in the
+reference class; scores no longer depend on the factor level order
+(@JamesYang1209, #104)
 * Updated the vignette to use `mia::convertFromPhyloseq()` in place of the
 deprecated `mia::makeTreeSummarizedExperimentFromPhyloseq()` (@0xMuluh, #105)
 

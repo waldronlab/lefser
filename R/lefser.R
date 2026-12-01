@@ -129,7 +129,9 @@ ldaFunction <- function(data, classes) {
 
     ## Feature Importance
     lda.means.diff <- (lda.fit$means[2, ] - lda.fit$means[1, ]) # difference between the class means for each feature
-    res <- (lda.means.diff + coeff) / 2
+    ## Average the magnitudes as in LEfSe, then sign by the enriched class
+    ## (negative: first level, positive: second level)
+    res <- sign(lda.means.diff) * (abs(lda.means.diff) + coeff) / 2
     names(res) <- colnames(lda.fit$means)
 
     return(res)
