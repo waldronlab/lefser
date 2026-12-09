@@ -133,9 +133,11 @@ zeller14tn_ra <- relativeAb(zeller14tn)
 
 
 ## Run `lefser`
-The `lefser` function returns a `data.frame` with two columns - the names of 
-selected features (the `features` column) and their effect size (the `scores` 
-column).
+The `lefser` function returns a `data.frame` with the names of selected
+features (the `features` column), their effect size (the `scores` column), the
+class in which each feature is enriched (the `class` column), and the
+Kruskal-Wallis test p-value (the `pvalue` column, adjusted according to the
+`method` argument).
 
 There is a random number generation step in the `lefser` algorithm to ensure 
 that more than half of the values for each features are unique. In most cases, 

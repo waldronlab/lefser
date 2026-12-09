@@ -138,15 +138,19 @@ ldaFunction <- function(data, classes) {
 }
 
 
-## Kruskal-Wallis Rank Sum Test for the classes
-filterKruskal <- function(relab, class, p.value, method = method) {
-    # applies "kruskal.test.alt" function to each row (feature) of relab
-    # to detect differential abundance between classes, 0 and 1
+## Kruskal-Wallis Rank Sum Test p-values (adjusted by 'method') for each
+## feature (row) of relab
+kruskalPvalues <- function(relab, class, method) {
     kw.res <- apply(relab, 1L, function(x) {
         kruskal.test(x ~ class)[["p.value"]]
     })
-    # TRUE for p-values less than or equal to kw.threshold
-    kw.res <- stats::p.adjust(kw.res, method = method)
+    stats::p.adjust(kw.res, method = method)
+}
+
+## Kruskal-Wallis Rank Sum Test for the classes
+filterKruskal <- function(relab, class, p.value, method = method,
+    kw.res = kruskalPvalues(relab, class, method)) {
+    # TRUE for p-values less than kw.threshold
     kw.sub <- kw.res < p.value
 
     # NAs are FALSE
@@ -204,8 +208,16 @@ filterKruskal <- function(relab, class, p.value, method = method) {
 #' "bonferroni", "BH", "BY", "fdr" (synonym for "BH"), and "none".
 #' @param \ldots Additional inputs to lower level functions (not used).
 #' @return
-#' The function returns a `data.frame` with two columns, which are
-#' names of features and their LDA scores.
+#' The function returns a `data.frame` with columns:
+#' \describe{
+#'   \item{features}{the feature names}
+#'   \item{scores}{the LDA scores (log 10); negative scores indicate
+#'   enrichment in the first (reference) level of `classCol`, and positive
+#'   scores in the second level}
+#'   \item{class}{the level of `classCol` in which the feature is enriched}
+#'   \item{pvalue}{the Kruskal-Wallis test p-value, adjusted according to
+#'   `method`}
+#' }
 #'
 #' @importFrom stats kruskal.test reorder rnorm
 #' @importFrom coin pvalue statistic wilcox_test
@@ -280,11 +292,15 @@ lefser <- function(
     )
 
     ## Kruskal-Wallis Rank Sum Test for the classes
+    kw_pvalues <- kruskalPvalues(
+        relab = relab_data, class = classf, method = method
+    )
     relab_sub <- filterKruskal(
         relab = relab_data,
         class = classf,
         p.value = kruskal.threshold,
-        method = method
+        method = method,
+        kw.res = kw_pvalues
     )
 
     ## Wilcoxon Rank-Sum Test for the sub-classes
@@ -327,9 +343,14 @@ lefser <- function(
     processed_scores <-
         sign(raw_lda_scores) * log((1 + abs(raw_lda_scores)), 10)
     processed_sorted_scores <- sort(processed_scores) # sorting of scores
+    sorted_features <- gsub("`", "", names(processed_sorted_scores))
     scores_df <- data.frame(
         features = names(processed_sorted_scores),
         scores = as.vector(processed_sorted_scores),
+        class = unname(
+            ifelse(processed_sorted_scores > 0, lclassf[2L], lclassf[1L])
+        ),
+        pvalue = unname(kw_pvalues[sorted_features]),
         stringsAsFactors = FALSE
     )
     scores_df <- .trunc(scores_df, trim.names) # short-form of taxa name
@@ -367,7 +388,10 @@ lefser <- function(
 
 .return_no_results <- function() {
     message("No significant features found.")
-    res_scores <- data.frame(features = character(), scores = numeric())
+    res_scores <- data.frame(
+        features = character(), scores = numeric(), class = character(),
+        pvalue = numeric()
+    )
     class(res_scores) <- c("lefser_df", class(res_scores))
     return(res_scores)
 }

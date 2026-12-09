@@ -37,14 +37,26 @@ test_that("lefser and lefserPlot work", {
                    2.579108,  2.706471, 2.834329,  2.941230,  3.336170), 
                  tolerance = tol)
     
+    expect_equal(colnames(results), c("features", "scores", "class", "pvalue"))
+    expect_equal(colnames(results2), c("features", "scores", "class", "pvalue"))
+    ## class and Kruskal-Wallis p-value columns (#56)
+    for (res in list(results, results2)) {
+        expect_identical(
+            res$class,
+            ifelse(res$scores > 0, "CRC", "control")
+        )
+        expect_true(all(res$pvalue < 0.05))
+    }
+    kw <- apply(assay(zellersubra)[results2$features, ], 1L, function(x)
+        kruskal.test(x ~ zellersubra$study_condition)$p.value)
+    expect_equal(results2$pvalue, unname(kw))
+
     # Perform text-based checks only if system locale is en_US.UTF-8
     skip_if_not(identical(Sys.getlocale("LC_COLLATE"), "en_US.UTF-8"))
-    expect_equal(colnames(results), c("features", "scores"))
     expect_true(checkEnding(results, 1, "features", "t__GCF_000209875"))
     expect_true(
         checkEnding(results, nrow(results), "features", "s__Subdoligranulum_unclassified")
     )
-    expect_equal(colnames(results2), c("features", "scores"))
     expect_true(checkEnding(results2, 1, "features", "t__GCF_000159975"))
     expect_true(checkEnding(
         results2, nrow(results2), "features", "s__Oscillibacter_unclassified"
@@ -83,9 +95,9 @@ test_that("no significant results behaviors are consistent", {
     expect_equal(nrow(res1), 0L)
     expect_equal(nrow(res2), 0L)
     expect_equal(nrow(res3), 0L)
-    expect_equal(colnames(res1), c("features", "scores"))
-    expect_equal(colnames(res2), c("features", "scores"))
-    expect_equal(colnames(res3), c("features", "scores"))
+    expect_equal(colnames(res1), c("features", "scores", "class", "pvalue"))
+    expect_equal(colnames(res2), c("features", "scores", "class", "pvalue"))
+    expect_equal(colnames(res3), c("features", "scores", "class", "pvalue"))
 })
 
 test_that("Relative abundance", {
