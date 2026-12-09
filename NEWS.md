@@ -1,3 +1,11 @@
+# lefser 1.24.3
+
+## Minor improvements and bug fixes
+
+* `lefserClades()` gives an informative error when the `rowData` lacks
+taxonomy, and `lefserPlotClad()` checks that its input has a taxonomic tree
+matching the features (#70)
+
 # lefser 1.24.1
 
 ## Minor improvements and bug fixes

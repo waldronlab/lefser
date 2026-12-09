@@ -8,8 +8,10 @@
 #'
 #' @param relab A
 #' (Tree) [SummarizedExperiment][SummarizedExperiment::SummarizedExperiment-class]
-#' with full taxonomy in the rowData @param ... Arguments passed to the
-#' \code{lefser} function.
+#' with full taxonomy in the rowData, i.e., columns named after at least two
+#' taxonomic ranks (kingdom, phylum, class, order, family, genus, species,
+#' strain). Use [rowNames2RowData()] to create these columns from
+#' MetaPhlAn-style rownames.
 #'
 #' @param \ldots Additional arguments passed to `lefser`
 #'
@@ -148,6 +150,18 @@ lefserClades <- function(relab, ...) {
         colnames(rowDat)[which(colnames(rowDat) == "superkingdom")] <- "kingdom"
     }
     selectCols <- intersect(taxNames, colnames(rowDat))
+    if (length(selectCols) < 2L) {
+        stop(
+            "'relab' must have taxonomy in its rowData, with columns for at ",
+            "least two of these ranks: ", paste(taxNames, collapse = ", "),
+            ". Found: ",
+            if (length(selectCols)) paste(selectCols, collapse = ", ") else
+                "none",
+            ". For MetaPhlAn-style rownames (e.g., 'k__Bacteria|p__...'), ",
+            "use `rowNames2RowData()` to populate the rowData.",
+            call. = FALSE
+        )
+    }
     SummarizedExperiment::rowData(se) <- rowDat[, selectCols]
     return(se)
 }
@@ -196,6 +210,12 @@ lefserClades <- function(relab, ...) {
         message(
             "Dropped ", nrow1 - nrow2,
             " features without full taxonomy information."
+        )
+    }
+    if (!nrow(row_data)) {
+        stop(
+            "No features have complete taxonomy information in the rowData.",
+            call. = FALSE
         )
     }
     se <- se[rownames(row_data),]

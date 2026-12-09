@@ -31,3 +31,27 @@ test_that("lefserPlotClad works", {
     )
     expect_s3_class(ggt, "ggtree")
 })
+
+test_that("lefserClades requires taxonomy in the rowData (#70)", {
+    expect_error(
+        lefserClades(z14tn_ra, classCol = "study_condition"),
+        "must have taxonomy in its rowData.+rowNames2RowData"
+    )
+    noTax <- z14_input
+    SummarizedExperiment::rowData(noTax) <-
+        SummarizedExperiment::rowData(noTax)[, "species", drop = FALSE]
+    expect_error(
+        lefserClades(noTax, classCol = "study_condition"),
+        "Found: species"
+    )
+})
+
+test_that("lefserPlotClad checks its input (#70)", {
+    expect_error(lefserPlotClad(df = res), "'lefser_df_clades' is needed")
+    noTree <- resClades
+    attr(noTree, "tree") <- NULL
+    expect_error(lefserPlotClad(df = noTree), "no taxonomic tree")
+    noMatch <- resClades
+    noMatch$features <- paste0("x__", seq_len(nrow(noMatch)))
+    expect_error(lefserPlotClad(df = noMatch), "None of the features")
+})
