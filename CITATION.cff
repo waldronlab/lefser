@@ -8,7 +8,7 @@ message: 'To cite package "lefser" in publications use:'
 type: software
 license: Artistic-2.0
 title: 'lefser: R implementation of the LEfSE method for microbiome biomarker discovery'
-version: 1.25.3
+version: 1.25.4
 doi: 10.1093/bioinformatics/btae707
 abstract: lefser is the R implementation of the popular microbiome biomarker discovery
   too, LEfSe. It uses the Kruskal-Wallis test, Wilcoxon-Rank Sum test, and Linear
