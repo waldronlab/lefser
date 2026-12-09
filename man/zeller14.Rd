@@ -20,7 +20,8 @@ data("zeller14")
 }
 \description{
 The ZellerG_2014 dataset contains microbiome count data for CRC patients and
-controls. It was for curatedMetagenomicData using the script in the package
-directory "data-raw".
+controls (MetaPhlAn2 profiles at all taxonomic levels). It was obtained from
+the legacy curatedMetagenomicData resource on ExperimentHub (EH1954) using
+\code{system.file("scripts", "zeller14.R", package = "lefser")}.
 }
 \keyword{datasets}
