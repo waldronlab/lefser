@@ -149,3 +149,37 @@ test_that("ldaFunction correctly identifies classes and calculates scores", {
     )
     expect_equal(rev_scores, -lda_scores, tolerance = 1e-8)
 })
+
+test_that("class and pvalue are correct for non-syntactic feature names (#56)", {
+    set.seed(42)
+    n <- 20
+    grp <- factor(rep(c("ctrl", "case"), each = n), levels = c("ctrl", "case"))
+    m <- rbind(
+        c(rpois(n, 2000), rpois(n, 9000)),
+        c(rpois(n, 9000), rpois(n, 2000)),
+        rpois(2 * n, 5000)
+    )
+    rownames(m) <- c("k__A|s__B C", "x\\y", "q`z")
+    se <- SummarizedExperiment(
+        assays = list(counts = m), colData = DataFrame(grp = grp)
+    )
+    res <- suppressWarnings(
+        lefser(se, classCol = "grp", lda.threshold = 0, checkAbundances = FALSE)
+    )
+    expect_setequal(res$features, c("k__A|s__B C", "x\\y"))
+    expect_false(anyNA(res$pvalue))
+    expect_identical(
+        res$class[match(c("k__A|s__B C", "x\\y"), res$features)],
+        c("case", "ctrl")
+    )
+})
+
+test_that("pvalue is reported with trim.names = TRUE (#56)", {
+    res <- withr::with_seed(1, lefser(
+        zellersubra, classCol = "study_condition", trim.names = TRUE,
+        method = "BH"
+    ))
+    expect_true(nrow(res) > 0L)
+    expect_false(anyNA(res$pvalue))
+    expect_true(all(res$pvalue < 0.05))
+})

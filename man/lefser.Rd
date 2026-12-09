@@ -66,7 +66,8 @@ The function returns a \code{data.frame} with columns:
 \item{scores}{the LDA scores (log 10); negative scores indicate
 enrichment in the first (reference) level of \code{classCol}, and positive
 scores in the second level}
-\item{class}{the level of \code{classCol} in which the feature is enriched}
+\item{class}{the level of \code{classCol} in which the feature is enriched
+(\code{NA} for a score of exactly zero)}
 \item{pvalue}{the Kruskal-Wallis test p-value, adjusted according to
 \code{method}}
 }

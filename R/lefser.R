@@ -132,7 +132,9 @@ ldaFunction <- function(data, classes) {
     ## Average the magnitudes as in LEfSe, then sign by the enriched class
     ## (negative: first level, positive: second level)
     res <- sign(lda.means.diff) * (abs(lda.means.diff) + coeff) / 2
-    names(res) <- colnames(lda.fit$means)
+    ## Use the data column names rather than the deparsed formula terms in
+    ## lda.fit$means, which backtick-quote and escape non-syntactic names
+    names(res) <- setdiff(colnames(data), "class")
 
     return(res)
 }
@@ -214,7 +216,8 @@ filterKruskal <- function(relab, class, p.value, method = method,
 #'   \item{scores}{the LDA scores (log 10); negative scores indicate
 #'   enrichment in the first (reference) level of `classCol`, and positive
 #'   scores in the second level}
-#'   \item{class}{the level of `classCol` in which the feature is enriched}
+#'   \item{class}{the level of `classCol` in which the feature is enriched
+#'   (`NA` for a score of exactly zero)}
 #'   \item{pvalue}{the Kruskal-Wallis test p-value, adjusted according to
 #'   `method`}
 #' }
@@ -343,13 +346,14 @@ lefser <- function(
     processed_scores <-
         sign(raw_lda_scores) * log((1 + abs(raw_lda_scores)), 10)
     processed_sorted_scores <- sort(processed_scores) # sorting of scores
-    sorted_features <- gsub("`", "", names(processed_sorted_scores))
+    sorted_features <- names(processed_sorted_scores)
+    enriched <- c(lclassf[1L], NA_character_, lclassf[2L])[
+        sign(processed_sorted_scores) + 2L
+    ]
     scores_df <- data.frame(
-        features = names(processed_sorted_scores),
+        features = sorted_features,
         scores = as.vector(processed_sorted_scores),
-        class = unname(
-            ifelse(processed_sorted_scores > 0, lclassf[2L], lclassf[1L])
-        ),
+        class = enriched,
         pvalue = unname(kw_pvalues[sorted_features]),
         stringsAsFactors = FALSE
     )
