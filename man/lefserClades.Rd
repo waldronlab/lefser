@@ -9,8 +9,10 @@ lefserClades(relab, ...)
 \arguments{
 \item{relab}{A
 (Tree) \link[SummarizedExperiment:SummarizedExperiment-class]{SummarizedExperiment}
-with full taxonomy in the rowData @param ... Arguments passed to the
-\code{lefser} function.}
+with full taxonomy in the rowData, i.e., columns named after at least two
+taxonomic ranks (kingdom, phylum, class, order, family, genus, species,
+strain). Use \code{\link[=rowNames2RowData]{rowNames2RowData()}} to create these columns from
+MetaPhlAn-style rownames.}
 
 \item{\ldots}{Additional arguments passed to \code{lefser}}
 }

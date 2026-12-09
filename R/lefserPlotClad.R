@@ -36,19 +36,34 @@ lefserPlotClad <- function(
     showTipLabels = FALSE,
     showNodeLabels = "p"
 ) {
-    inputClass <- class(df)[1]
-    if (inputClass != "lefser_df_clades") {
+    if (!inherits(df, "lefser_df_clades")) {
         stop(
-            "An object of class 'lefser_df_class' is needed.",
+            "An object of class 'lefser_df_clades' is needed.",
             " Please use the `lefserClades` function.",
             call. = FALSE
         )
     }
+    tree <- attr(df, "tree")
+    if (!inherits(tree, "phylo") || !length(tree$tip.label)) {
+        stop(
+            "'df' has no taxonomic tree; re-run `lefserClades()` on input ",
+            "with taxonomy in the rowData (see `rowNames2RowData()`).",
+            call. = FALSE
+        )
+    }
+    if (!nrow(df)) {
+        stop("'df' has no features to plot.", call. = FALSE)
+    }
 
     df$features <- .extractTips(df$features)
+    if (!any(df$features %in% c(tree$tip.label, tree$node.label))) {
+        stop(
+            "None of the features in 'df' match the taxonomic tree.",
+            call. = FALSE
+        )
+    }
 
     colors <- .selectPalette(colors)
-    tree <- attr(df, "tree")
     controlVar <- attr(df, "lclassf")
     caseVar <- attr(df, "case")
 

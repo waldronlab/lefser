@@ -60,8 +60,17 @@ is adjusted separately. Options are "holm", "hochberg", "hommel",
 \item{\ldots}{Additional inputs to lower level functions (not used).}
 }
 \value{
-The function returns a \code{data.frame} with two columns, which are
-names of features and their LDA scores.
+The function returns a \code{data.frame} with columns:
+\describe{
+\item{features}{the feature names}
+\item{scores}{the LDA scores (log 10); negative scores indicate
+enrichment in the first (reference) level of \code{classCol}, and positive
+scores in the second level}
+\item{class}{the level of \code{classCol} in which the feature is enriched
+(\code{NA} for a score of exactly zero)}
+\item{pvalue}{the Kruskal-Wallis test p-value, adjusted according to
+\code{method}}
+}
 }
 \description{
 Perform a LEfSe analysis: the function carries out differential analysis

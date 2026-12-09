@@ -37,14 +37,26 @@ test_that("lefser and lefserPlot work", {
                    2.579108,  2.706471, 2.834329,  2.941230,  3.336170), 
                  tolerance = tol)
     
+    expect_equal(colnames(results), c("features", "scores", "class", "pvalue"))
+    expect_equal(colnames(results2), c("features", "scores", "class", "pvalue"))
+    ## class and Kruskal-Wallis p-value columns (#56)
+    for (res in list(results, results2)) {
+        expect_identical(
+            res$class,
+            ifelse(res$scores > 0, "CRC", "control")
+        )
+        expect_true(all(res$pvalue < 0.05))
+    }
+    kw <- apply(assay(zellersubra)[results2$features, ], 1L, function(x)
+        kruskal.test(x ~ zellersubra$study_condition)$p.value)
+    expect_equal(results2$pvalue, unname(kw))
+
     # Perform text-based checks only if system locale is en_US.UTF-8
     skip_if_not(identical(Sys.getlocale("LC_COLLATE"), "en_US.UTF-8"))
-    expect_equal(colnames(results), c("features", "scores"))
     expect_true(checkEnding(results, 1, "features", "t__GCF_000209875"))
     expect_true(
         checkEnding(results, nrow(results), "features", "s__Subdoligranulum_unclassified")
     )
-    expect_equal(colnames(results2), c("features", "scores"))
     expect_true(checkEnding(results2, 1, "features", "t__GCF_000159975"))
     expect_true(checkEnding(
         results2, nrow(results2), "features", "s__Oscillibacter_unclassified"
@@ -83,9 +95,9 @@ test_that("no significant results behaviors are consistent", {
     expect_equal(nrow(res1), 0L)
     expect_equal(nrow(res2), 0L)
     expect_equal(nrow(res3), 0L)
-    expect_equal(colnames(res1), c("features", "scores"))
-    expect_equal(colnames(res2), c("features", "scores"))
-    expect_equal(colnames(res3), c("features", "scores"))
+    expect_equal(colnames(res1), c("features", "scores", "class", "pvalue"))
+    expect_equal(colnames(res2), c("features", "scores", "class", "pvalue"))
+    expect_equal(colnames(res3), c("features", "scores", "class", "pvalue"))
 })
 
 test_that("Relative abundance", {
@@ -136,4 +148,46 @@ test_that("ldaFunction correctly identifies classes and calculates scores", {
         data = rev_data, classes = levels(rev_data$class)
     )
     expect_equal(rev_scores, -lda_scores, tolerance = 1e-8)
+})
+
+test_that("class and pvalue are correct for non-syntactic feature names (#56)", {
+    set.seed(42)
+    n <- 20
+    grp <- factor(rep(c("ctrl", "case"), each = n), levels = c("ctrl", "case"))
+    m <- rbind(
+        c(rpois(n, 2000), rpois(n, 9000)),
+        c(rpois(n, 9000), rpois(n, 2000)),
+        rpois(2 * n, 5000)
+    )
+    rownames(m) <- c("k__A|s__B C", "x\\y", "q`z")
+    se <- SummarizedExperiment(
+        assays = list(counts = m), colData = DataFrame(grp = grp)
+    )
+    res <- suppressWarnings(
+        lefser(se, classCol = "grp", lda.threshold = 0, checkAbundances = FALSE)
+    )
+    expect_setequal(res$features, c("k__A|s__B C", "x\\y"))
+    expect_false(anyNA(res$pvalue))
+    expect_identical(
+        res$class[match(c("k__A|s__B C", "x\\y"), res$features)],
+        c("case", "ctrl")
+    )
+})
+
+test_that("a feature named 'class' gives an informative error", {
+    se <- zellersubra[1:3, ]
+    rownames(se)[1] <- "class"
+    expect_error(
+        lefser(se, classCol = "study_condition"), "named 'class'"
+    )
+})
+
+test_that("pvalue is reported with trim.names = TRUE (#56)", {
+    res <- withr::with_seed(1, lefser(
+        zellersubra, classCol = "study_condition", trim.names = TRUE,
+        method = "BH"
+    ))
+    expect_true(nrow(res) > 0L)
+    expect_false(anyNA(res$pvalue))
+    expect_true(all(res$pvalue < 0.05))
 })

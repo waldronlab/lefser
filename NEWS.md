@@ -1,7 +1,19 @@
 # lefser 1.26.0
 
+## New features
+
+* `lefser()` results now include a `class` column (the class in which each
+feature is enriched) and a `pvalue` column (the Kruskal-Wallis p-value,
+adjusted according to `method`), as in the LEfSe command line output (#56)
+
 ## Minor improvements and bug fixes
 
+* `lefserClades()` gives an informative error when the `rowData` lacks
+taxonomy, and `lefserPlotClad()` checks that its input has a taxonomic tree
+matching the features (#70)
+* Updated `inst/scripts/zeller14.R` to regenerate the `zeller14` dataset from
+the legacy ExperimentHub resource, since the curatedMetagenomicData < 3.0
+interface it used no longer exists (#58)
 * Fixed `ldaFunction()` adding the signed class-mean difference to the unsigned
 LDA coefficient, which shrank or flipped the scores of features enriched in the
 reference class; scores no longer depend on the factor level order
