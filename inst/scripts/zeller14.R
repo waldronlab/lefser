@@ -23,8 +23,10 @@ eset <- eh[["EH1954"]]
 exprs(eset) <- round(sweep(exprs(eset), 2L, eset$number_reads / 100, "*"))
 zeller14 <- as(eset, "SummarizedExperiment")
 
-## Sanity check against the shipped dataset (all colData columns are kept)
-## e <- new.env(); data("zeller14", package = "lefser", envir = e)
-## stopifnot(isTRUE(all.equal(zeller14, e$zeller14)))
+## Check against the shipped dataset (all colData columns are kept); remove
+## this check only when intentionally changing the dataset
+e <- new.env()
+data("zeller14", package = "lefser", envir = e)
+stopifnot(isTRUE(all.equal(zeller14, e$zeller14)))
 
 usethis::use_data(zeller14, overwrite = TRUE)

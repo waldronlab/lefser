@@ -262,6 +262,13 @@ lefser <- function(
     ...
 ) {
     relab_data <- assay(relab, i = assay)
+    if ("class" %in% rownames(relab_data)) {
+        stop(
+            "A feature is named 'class', which is reserved; rename it with ",
+            "`rownames()` before running lefser",
+            call. = FALSE
+        )
+    }
 
     ## Check whether relative abundance is provided or not
     if (

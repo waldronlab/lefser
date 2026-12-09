@@ -174,6 +174,14 @@ test_that("class and pvalue are correct for non-syntactic feature names (#56)", 
     )
 })
 
+test_that("a feature named 'class' gives an informative error", {
+    se <- zellersubra[1:3, ]
+    rownames(se)[1] <- "class"
+    expect_error(
+        lefser(se, classCol = "study_condition"), "named 'class'"
+    )
+})
+
 test_that("pvalue is reported with trim.names = TRUE (#56)", {
     res <- withr::with_seed(1, lefser(
         zellersubra, classCol = "study_condition", trim.names = TRUE,
