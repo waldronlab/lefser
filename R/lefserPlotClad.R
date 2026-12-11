@@ -43,6 +43,7 @@ lefserPlotClad <- function(
             call. = FALSE
         )
     }
+    .stopIfMulticlass(df, "lefserPlotClad")
     tree <- attr(df, "tree")
     if (!inherits(tree, "phylo") || !length(tree$tip.label)) {
         stop(

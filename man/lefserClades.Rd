@@ -14,14 +14,16 @@ taxonomic ranks (kingdom, phylum, class, order, family, genus, species,
 strain). Use \code{\link[=rowNames2RowData]{rowNames2RowData()}} to create these columns from
 MetaPhlAn-style rownames.}
 
-\item{\ldots}{Additional arguments passed to \code{lefser}}
+\item{\ldots}{Additional arguments passed to \code{lefser}. \code{classCol} must
+refer to a variable with two levels: more than two classes are not
+supported yet.}
 }
 \value{
 An object of class 'lefser_df_clades', "lefser_df", and 'data.frame'.
 }
 \description{
 \code{lefesrCaldes} Agglomerates the features abundance at different
-taxonomic ranks using \link[mia:agglomerate-methods]{mia::splitByRanks}
+taxonomic ranks using \link[mia:splitByRanks]{mia::splitByRanks}
 and performs lefser at each rank. The analysis is run at the species,
 genus, family, order, class, and phylum levels.
 }

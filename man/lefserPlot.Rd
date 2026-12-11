@@ -16,12 +16,15 @@ lefserPlot(
 )
 }
 \arguments{
-\item{df}{Data frame produced by \code{lefser}. This data frame contains two
-columns labeled as \code{c("features", "scores")}.}
+\item{df}{Data frame produced by \code{lefser}. This data frame contains the
+columns \code{c("features", "scores")}, and results with more than two classes
+also need the \code{class} column.}
 
 \item{colors}{Colors corresponding to class 0 and 1. Options: "c"
 (colorblind), "l" (lefse), "g" (greyscale). Defaults to "c". This argument
-also accepts a character(2) with two color names.}
+also accepts a character(2) with two color names. For results with more
+than two classes, supply one color name per class, in the order of the
+class levels.}
 
 \item{trim.names}{Under the default (\code{TRUE}), this function extracts the most
 specific taxonomic rank of organism.}
@@ -38,12 +41,16 @@ The default is \code{"black"}.}
 Options are "plain", "italic", "bold", or "bold.italic". The default is
 \code{"plain"}.}
 
-\item{...}{Additional arguments passed to \code{geom_text()}}
+\item{...}{Additional arguments passed to \code{geom_text()} (not used for
+results with more than two classes)}
 }
 \value{
 Function returns plot of effect size scores produced by \code{lefser}.
 Positive scores represent the biomarker is more abundant in class '1'.
 Negative scores represent the biomarker is more abundant in class '0'.
+For results with more than two classes all scores are positive: the bars
+are grouped and colored by the class in which the biomarker is most
+abundant, and the feature labels are on the axis.
 }
 \description{
 This function plots the biomarkers found by LEfSe, that are ranked according
@@ -55,5 +62,8 @@ lefserPlot(res_class)
 
 # Plot with italicized feature labels
 lefserPlot(res_class, label.font.face = "italic", label.font.color = "red")
+
+# More than two classes
+lefserPlot(res_multiclass)
 
 }

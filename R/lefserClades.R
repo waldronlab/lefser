@@ -13,7 +13,9 @@
 #' strain). Use [rowNames2RowData()] to create these columns from
 #' MetaPhlAn-style rownames.
 #'
-#' @param \ldots Additional arguments passed to `lefser`
+#' @param \ldots Additional arguments passed to `lefser`. `classCol` must
+#' refer to a variable with two levels: more than two classes are not
+#' supported yet.
 #'
 #' @return An object of class 'lefser_df_clades', "lefser_df", and 'data.frame'.
 #'
@@ -36,6 +38,16 @@
 #' resCl <- lefserClades(relab = z14_input, classCol = "study_condition")
 #'
 lefserClades <- function(relab, ...) {
+    classCol <- list(...)[["classCol"]]
+    if (is.null(classCol)) classCol <- "CLASS"
+    classf <- SummarizedExperiment::colData(relab)[[classCol]]
+    if (nlevels(droplevels(as.factor(classf))) > 2L) {
+        stop(
+            "`lefserClades()` does not support more than two classes yet; ",
+            "use `lefser()`.",
+            call. = FALSE
+        )
+    }
     se <- .selectTaxRanks(relab)
     se <- .appendRankLetter(se)
     l <- .dropFeatures(se)

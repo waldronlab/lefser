@@ -7,34 +7,74 @@ wilcox_pstats <- function(datamat, class, index) {
     })
 }
 
-## Wilcoxon Rank-Sum Test for the sub-classes
+## Wilcoxon Rank-Sum Test for the sub-classes of two classes
 fillPmatZmat <- function(class, subclass, relab_sub, p.threshold, method) {
     if (!nrow(relab_sub)) return(relab_sub)
-    # creates a list of boolean vectors, each vector indicates
-    # existence (TRUE) or absence (FALSE) of a class/sub-class combination
-    combos <- apply(
-        expand.grid(levels(class), levels(subclass)),
-        1L,
-        paste0,
-        collapse = "."
+    pass <- .wilcoxPass(class, subclass, relab_sub, p.threshold, method)
+    relab_sub[pass, , drop = FALSE]
+}
+
+## Pairwise Wilcoxon Rank-Sum Tests between classes, as in LEfSe: every pair
+## of classes is compared (subclass by subclass when subclasses are given) and
+## the pairwise results are combined according to the 'multiclass' strategy
+filterWilcoxon <- function(
+    class, subclass, relab_sub, p.threshold, method, multiclass
+) {
+    if (!nrow(relab_sub)) return(relab_sub)
+    lclass <- levels(class)
+    if (is.null(subclass))
+        subclass <- factor(rep("all", length(class)))
+    pairs <- utils::combn(lclass, 2L, simplify = FALSE)
+    ## features (rows) by class pairs (columns): do the two classes differ?
+    differs <- vapply(pairs, function(pair) {
+        index <- which(class %in% pair)
+        .wilcoxPass(
+            class = droplevels(class[index]),
+            subclass = droplevels(subclass[index]),
+            relab_sub = relab_sub[, index, drop = FALSE],
+            p.threshold = p.threshold,
+            method = method
+        )
+    }, logical(nrow(relab_sub)))
+    differs <- matrix(differs, nrow = nrow(relab_sub))
+    if (identical(multiclass, "one-against-one")) {
+        ## every pair of classes differs
+        keep <- rowSums(differs) == ncol(differs)
+    } else {
+        ## at least one class differs from all of the other classes
+        keep <- Reduce(`|`, lapply(lclass, function(cl) {
+            involved <- vapply(pairs, function(pair) cl %in% pair, logical(1L))
+            rowSums(differs[, involved, drop = FALSE]) == sum(involved)
+        }))
+    }
+    relab_sub[keep, , drop = FALSE]
+}
+
+## Which features (rows) differ between two classes in all of the
+## subclass-by-subclass Wilcoxon Rank-Sum Tests, with a consistent direction
+.wilcoxPass <- function(class, subclass, relab_sub, p.threshold, method) {
+    ## sample indices of each comparison: every subclass of the first class
+    ## against every subclass of the second class
+    lclass <- levels(class)
+    subclasses <- lapply(
+        setNames(nm = lclass),
+        function(cl) levels(droplevels(subclass[class == cl]))
     )
-    combined <- interaction(class, subclass)
-    whichlist <- lapply(
-        setNames(nm = sort(combos)),
-        function(combo) which(combo == combined)
+    iters <- expand.grid(
+        subclasses[[1L]], subclasses[[2L]], stringsAsFactors = FALSE
     )
+    inds <- lapply(seq_len(nrow(iters)), function(i) {
+        c(
+            which(class == lclass[1L] & subclass == iters[i, 1L]),
+            which(class == lclass[2L] & subclass == iters[i, 2L])
+        )
+    })
+    ## nothing to compare, e.g., all subclasses of a class are missing
+    if (!length(inds)) return(rep(FALSE, nrow(relab_sub)))
 
     ## uses Wilcoxon rank-sum test to test for significant differential abundances between
-    ## subclasses of one class against subclasses of all other classes; results are saved in
+    ## subclasses of one class against subclasses of the other class; results are saved in
     ## "pval_mat" and "z_mat" matrices
-    ssubclass <- seq_along(levels(subclass))
-    iters <- expand.grid(ssubclass, ssubclass + length(ssubclass))
-    inds <- apply(
-        iters,
-        1L,
-        function(x) unlist(whichlist[x], use.names = FALSE)
-    )
-
     z_mat <- pval_mat <- matrix(
         NA,
         nrow = nrow(relab_sub),
@@ -54,10 +94,9 @@ fillPmatZmat <- function(class, subclass, relab_sub, p.threshold, method) {
     ## determines which rows (features) have all p-values<=0.05
     ## and selects such rows from the matrix of z-statistics
     sub <- rowSums(logical_pval_mat) == ncol(logical_pval_mat)
-    z_mat_sub <- z_mat[sub, , drop = FALSE]
     ## confirms that z-statistics of a row all have the same sign
-    sub <- abs(rowSums(z_mat_sub)) == rowSums(abs(z_mat_sub))
-    relab_sub[names(sub[sub]), , drop = FALSE]
+    same_sign <- abs(rowSums(z_mat)) == rowSums(abs(z_mat))
+    unname(sub & !is.na(same_sign) & same_sign)
 }
 
 ## ensures that more than half of the values in each for each feature are unique
@@ -91,8 +130,13 @@ createUniqueValues <- function(df, class) {
 #' @param data `data.frame()` of z-score values. Rows are samples and columns
 #'   are features that pass the significance cutoff
 #'
-#' @param classes `character(2)` levels of the coerced "class" factor variable
+#' @param classes `character()` levels of the coerced "class" factor variable
 #'   from `colData(relab)[[classCol]]`
+#'
+#' @return A named numeric vector of raw (not log-transformed) scores. With two
+#'   classes the scores are signed (negative: first level, positive: second
+#'   level). With more than two classes the scores are unsigned and are the
+#'   maximum over all pairs of classes, as in LEfSe.
 #'
 #' @noRd
 #' @keywords internal
@@ -108,30 +152,41 @@ ldaFunction <- function(data, classes) {
     ## Transform the original feature matrix
     LD <- xy.matrix %*% w.unit # discriminant scores
 
-    ## Calculating Effect Size for each feature
-    ## Effect Size = the absolute difference between the mean discriminant scores of the two classes
-    ldc1 <- LD[data[, "class"] == classes[1L]]
-    ldc2 <- LD[data[, "class"] == classes[2L]]
-    effect_size <- abs(mean(ldc1) - mean(ldc2))
+    ## Calculating Effect Size for each feature and each pair of classes
+    ## Effect Size = the absolute difference between the mean discriminant
+    ## scores of the two classes
+    pairScores <- function(class1, class2) {
+        ldc1 <- LD[data[, "class"] == class1]
+        ldc2 <- LD[data[, "class"] == class2]
+        effect_size <- abs(mean(ldc1) - mean(ldc2))
 
-    ## Coefficient scaling
-    ## Scale the unit-normalized LDA coefficients by the effect size
-    scal <- w.unit * effect_size # scaled LDA coefficient
+        ## Coefficient scaling
+        ## Scale the unit-normalized LDA coefficients by the effect size
+        scal <- w.unit * effect_size # scaled LDA coefficient
+        coeff <- abs(scal) # absolute scaled LDA coefficient
+        coeff[is.na(coeff)] <- 0
 
-    coeff <- vector("numeric", length(scal)) # absolute scaled LDA coefficient
-    for (v in seq_along(scal)) {
-        if (!is.na(scal[v])) {
-            coeff[v] <- abs(scal[v])
-        } else {
-            coeff[v] <- 0
-        }
+        ## Feature Importance
+        ## difference between the class means for each feature
+        lda.means.diff <- lda.fit$means[class2, ] - lda.fit$means[class1, ]
+        ## Average the magnitudes as in LEfSe, then sign by the enriched class
+        ## (negative: class1, positive: class2)
+        sign(lda.means.diff) * (abs(lda.means.diff) + coeff) / 2
     }
 
-    ## Feature Importance
-    lda.means.diff <- (lda.fit$means[2, ] - lda.fit$means[1, ]) # difference between the class means for each feature
-    ## Average the magnitudes as in LEfSe, then sign by the enriched class
-    ## (negative: first level, positive: second level)
-    res <- sign(lda.means.diff) * (abs(lda.means.diff) + coeff) / 2
+    if (identical(length(classes), 2L)) {
+        res <- pairScores(classes[1L], classes[2L])
+    } else {
+        ## More than two classes: the largest unsigned score of all pairs
+        pairs <- utils::combn(classes, 2L, simplify = FALSE)
+        res <- vapply(
+            pairs,
+            function(pair) abs(pairScores(pair[1L], pair[2L])),
+            numeric(ncol(xy.matrix))
+        )
+        res <- matrix(res, nrow = ncol(xy.matrix))
+        res <- apply(res, 1L, max)
+    }
     ## Use the data column names rather than the deparsed formula terms in
     ## lda.fit$means, which backtick-quote and escape non-syntactic names
     names(res) <- setdiff(colnames(data), "class")
@@ -166,9 +221,9 @@ filterKruskal <- function(relab, class, p.value, method = method,
 #' R implementation of the LEfSe method
 #'
 #' Perform a LEfSe analysis: the function carries out differential analysis
-#' between two sample classes for multiple features and uses linear discriminant analysis
+#' between two or more sample classes for multiple features and uses linear discriminant analysis
 #' to establish their effect sizes. Subclass information for each class can be incorporated
-#' into the analysis (see examples). Features with large differences between two sample classes
+#' into the analysis (see examples). Features with large differences between sample classes
 #' are identified as biomarkers.
 #'
 #' @details
@@ -180,18 +235,35 @@ filterKruskal <- function(relab, class, p.value, method = method,
 #' data for presence of relative abundances and can be turned off by setting
 #' the argument to `FALSE`.
 #'
+#' @section More than two classes:
+#' When `classCol` has more than two levels, the analysis follows the
+#' multi-class LEfSe algorithm. The Kruskal-Wallis test compares all classes
+#' at once. Each pair of classes is then compared with the Wilcoxon Rank-Sum
+#' Test (subclass by subclass when `subclassCol` is given), and `multiclass`
+#' sets how the pairwise results are combined. A single LDA model is fit to
+#' all classes, and the score of a feature is the largest of its scores over
+#' all pairs of classes. These scores are all positive, and the `class` column
+#' gives the class with the highest mean abundance of the feature. Running
+#' `lefser()` on each pair of classes separately is a different analysis and
+#' gives different results.
+#'
+#' Of the plotting functions, only [lefserPlot()] supports results with more
+#' than two classes.
+#'
 #' @param relab A [SummarizedExperiment-class][SummarizedExperiment::SummarizedExperiment-class]
 #' with relative abundances in the assay
 #' @param kruskal.threshold numeric(1) The p-value for the Kruskal-Wallis Rank
 #' Sum Test (default 0.05). If multiple hypothesis testing is performed, this
 #' threshold is applied to corrected p-values.
 #' @param wilcox.threshold numeric(1) The p-value for the Wilcoxon Rank-Sum Test
-#' when 'subclassCol' is present (default 0.05). If multiple hypothesis testing is
+#' when 'subclassCol' is present or 'classCol' has more than two levels
+#' (default 0.05). If multiple hypothesis testing is
 #' performed, this threshold is applied to corrected p-values.
 #' @param lda.threshold numeric(1) The effect size threshold (default 2.0).
 #' @param classCol character(1) Column name in `colData(relab)` indicating
 #' class, usually a factor with two levels (e.g., `c("cases", "controls")`;
-#' default "CLASS").
+#' default "CLASS"). More than two levels are supported (see the 'More than
+#' two classes' section). Unused factor levels are dropped.
 #' @param subclassCol character(1) Optional column name in `colData(relab)`
 #' indicating the subclasses, usually a factor with two levels (e.g.,
 #' `c("adult", "senior")`; default NULL), but can be more than two levels.
@@ -208,6 +280,13 @@ filterKruskal <- function(relab, class, p.value, method = method,
 #' option for multiple testing. For multiple pairwise comparisons, each comparison
 #' is adjusted separately. Options are "holm", "hochberg", "hommel",
 #' "bonferroni", "BH", "BY", "fdr" (synonym for "BH"), and "none".
+#' @param multiclass character(1) Only used when `classCol` has more than two
+#' levels: how the pairwise Wilcoxon Rank-Sum Test results are combined.
+#' With `"one-against-all"` (default, less strict), a feature is kept when at
+#' least one class differs from all of the other classes. With
+#' `"one-against-one"` (more strict), a feature is kept only when every pair
+#' of classes differs. These correspond to `-y 0` and `-y 1` in the LEfSe
+#' command line tool.
 #' @param \ldots Additional inputs to lower level functions (not used).
 #' @return
 #' The function returns a `data.frame` with columns:
@@ -215,9 +294,11 @@ filterKruskal <- function(relab, class, p.value, method = method,
 #'   \item{features}{the feature names}
 #'   \item{scores}{the LDA scores (log 10); negative scores indicate
 #'   enrichment in the first (reference) level of `classCol`, and positive
-#'   scores in the second level}
+#'   scores in the second level. With more than two classes, all scores are
+#'   positive}
 #'   \item{class}{the level of `classCol` in which the feature is enriched
-#'   (`NA` for a score of exactly zero)}
+#'   (`NA` for a score of exactly zero). With more than two classes, the
+#'   class with the highest mean abundance of the feature}
 #'   \item{pvalue}{the Kruskal-Wallis test p-value, adjusted according to
 #'   `method`}
 #' }
@@ -227,7 +308,7 @@ filterKruskal <- function(relab, class, p.value, method = method,
 #' @importFrom MASS lda
 #' @importFrom methods as is
 #' @importFrom stats setNames
-#' @importFrom utils tail
+#' @importFrom utils tail combn
 #' @importFrom testthat capture_warnings
 #' @import SummarizedExperiment
 #'
@@ -247,6 +328,15 @@ filterKruskal <- function(relab, class, p.value, method = method,
 #'     classCol = "study_condition",
 #'     subclassCol = "age_category"
 #' )
+#'
+#' # (3) More than two classes
+#' data(zeller14)
+#' zeller14tn3 <- zeller14[get_terminal_nodes(rownames(zeller14)), ]
+#' zeller14tn3_ra <- relativeAb(zeller14tn3)
+#' res_multiclass <- lefser(
+#'     relab = zeller14tn3_ra,
+#'     classCol = "study_condition"
+#' )
 #' @export
 lefser <- function(
     relab,
@@ -259,8 +349,10 @@ lefser <- function(
     trim.names = FALSE,
     checkAbundances = TRUE,
     method = "none",
+    multiclass = c("one-against-all", "one-against-one"),
     ...
 ) {
+    multiclass <- match.arg(multiclass)
     relab_data <- assay(relab, i = assay)
     if ("class" %in% rownames(relab_data)) {
         stop(
@@ -287,19 +379,37 @@ lefser <- function(
 
     ## Extract the class/subclass information
     classf <- colData(relab)[[classCol]]
-    classf <- as.factor(classf)
+    classf <- droplevels(as.factor(classf))
     lclassf <- levels(classf)
-    if (is.null(classf) || !identical(length(lclassf), 2L)) {
-        msg <- "'classCol' must refer to a valid dichotomous (two-level) variable"
-        stop(msg) # ensure the class has only two levels
+    if (is.null(classf) || length(lclassf) < 2L) {
+        msg <- "'classCol' must refer to a valid variable with two or more levels"
+        stop(msg)
     }
-    message(
-        "The outcome variable is specified as '",
-        classCol,
-        "' and the reference category is '",
-        lclassf[1],
-        "'.\n See `?factor` or `?relevel` to change the reference category."
-    )
+    multi <- length(lclassf) > 2L
+    if (multi && anyNA(classf)) {
+        stop(
+            "'classCol' has missing values; remove those samples first",
+            call. = FALSE
+        )
+    }
+    if (multi) {
+        message(
+            "The outcome variable is specified as '",
+            classCol,
+            "' with ", length(lclassf), " classes: ",
+            paste0("'", lclassf, "'", collapse = ", "),
+            ".\n Scores are positive for all classes; see the 'class' column",
+            " for the class in which each feature is enriched."
+        )
+    } else {
+        message(
+            "The outcome variable is specified as '",
+            classCol,
+            "' and the reference category is '",
+            lclassf[1],
+            "'.\n See `?factor` or `?relevel` to change the reference category."
+        )
+    }
 
     ## Kruskal-Wallis Rank Sum Test for the classes
     kw_pvalues <- kruskalPvalues(
@@ -314,9 +424,22 @@ lefser <- function(
     )
 
     ## Wilcoxon Rank-Sum Test for the sub-classes
+    subclass <- NULL
     if (!is.null(subclassCol)) {
         subclass <- as.factor(colData(relab)[[subclassCol]])
         subclass <- droplevels(subclass)
+    }
+    if (multi) {
+        ## pairwise tests between classes, also without sub-classes
+        relab_sub <- filterWilcoxon(
+            class = classf,
+            subclass = subclass,
+            relab_sub = relab_sub,
+            p.threshold = wilcox.threshold,
+            method = method,
+            multiclass = multiclass
+        )
+    } else if (!is.null(subclass)) {
         ## z-statistics result of the features passing the significance cut-off
         relab_sub <- fillPmatZmat(
             class = classf,
@@ -354,9 +477,25 @@ lefser <- function(
         sign(raw_lda_scores) * log((1 + abs(raw_lda_scores)), 10)
     processed_sorted_scores <- sort(processed_scores) # sorting of scores
     sorted_features <- names(processed_sorted_scores)
-    enriched <- c(lclassf[1L], NA_character_, lclassf[2L])[
-        sign(processed_sorted_scores) + 2L
-    ]
+    if (multi) {
+        ## the class with the highest mean abundance
+        class_means <- vapply(
+            lclassf,
+            function(cl) rowMeans(relab_sub[, classf == cl, drop = FALSE]),
+            numeric(nrow(relab_sub))
+        )
+        class_means <- matrix(
+            class_means, nrow = nrow(relab_sub),
+            dimnames = list(rownames(relab_sub), lclassf)
+        )
+        enriched <- lclassf[
+            apply(class_means[sorted_features, , drop = FALSE], 1L, which.max)
+        ]
+    } else {
+        enriched <- c(lclassf[1L], NA_character_, lclassf[2L])[
+            sign(processed_sorted_scores) + 2L
+        ]
+    }
     scores_df <- data.frame(
         features = sorted_features,
         scores = as.vector(processed_sorted_scores),
@@ -384,6 +523,7 @@ lefser <- function(
     attr(res_scores, "class_arg") <- classCol
     attr(res_scores, "subclass_arg") <- subclassCol
     attr(res_scores, "method") <- method
+    attr(res_scores, "multiclass") <- if (multi) multiclass
     # attr(res_scores, "lgroupf") <- lgroupf[1]
     # attr(res_scores, "case") <- lgroupf[2]
 
@@ -392,7 +532,7 @@ lefser <- function(
     # # attr(res_scores, "pathStrings") <- pathStrings
     # attr(res_scores, "tree") <- .toTree(pathStrings)
     attr(res_scores, "lclassf") <- lclassf[1]
-    attr(res_scores, "case") <- lclassf[2]
+    attr(res_scores, "case") <- if (!multi) lclassf[2]
 
     res_scores
 }

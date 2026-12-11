@@ -172,6 +172,53 @@ change the color to red:
 lefserPlot(res, label.font.color = "red")
 ```
 
+## More than two classes
+`lefser` also handles a class variable with more than two levels, following
+the multi-class LEfSe algorithm. The Kruskal-Wallis test compares all classes
+at once, every pair of classes is then compared with the Wilcoxon Rank-Sum
+Test, and the LDA score of a feature is the largest of its scores over all
+pairs of classes. Here we keep the 'adenoma' condition for a three-class
+analysis.
+
+```{r}
+zeller14_all <- local({
+    data(zeller14, envir = environment())
+    zeller14
+})
+zeller14_all <- zeller14_all[get_terminal_nodes(rownames(zeller14_all)), ]
+zeller14_all_ra <- relativeAb(zeller14_all)
+table(zeller14_all_ra$study_condition)
+
+res_multi <- lefser(zeller14_all_ra, classCol = "study_condition")
+head(res_multi)
+```
+
+The scores are all positive in this case, and the `class` column gives the
+class with the highest mean abundance of each feature. `lefserPlot` groups
+and colors the bars by that class.
+
+```{r fig.height = 7}
+lefserPlot(res_multi)
+```
+
+The `multiclass` argument sets how the pairwise Wilcoxon results are combined.
+Under the default, `"one-against-all"`, a feature is kept when at least one
+class differs from all of the other classes. The stricter `"one-against-one"`
+keeps a feature only when every pair of classes differs. These correspond to
+`-y 0` and `-y 1` in the LEfSe command line tool.
+
+```{r}
+res_strict <- lefser(
+    zeller14_all_ra,
+    classCol = "study_condition",
+    multiclass = "one-against-one"
+)
+res_strict
+```
+
+`lefserClades`, `lefserPlotClad`, and `lefserPlotFeat` do not support more
+than two classes yet.
+
 # Benchmarking against other tools
 
 The codes for benchmarking *lefser* against *LEfSe* and the other R

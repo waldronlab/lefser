@@ -9,12 +9,15 @@ utils::globalVariables(c("features", "scores"))
 #' @importFrom dplyr arrange mutate row_number
 #' @importFrom utils head tail
 #'
-#' @param df Data frame produced by `lefser`. This data frame contains two
-#'   columns labeled as `c("features", "scores")`.
+#' @param df Data frame produced by `lefser`. This data frame contains the
+#'   columns `c("features", "scores")`, and results with more than two classes
+#'   also need the `class` column.
 #'
 #' @param colors Colors corresponding to class 0 and 1. Options: "c"
 #'   (colorblind), "l" (lefse), "g" (greyscale). Defaults to "c". This argument
-#'   also accepts a character(2) with two color names.
+#'   also accepts a character(2) with two color names. For results with more
+#'   than two classes, supply one color name per class, in the order of the
+#'   class levels.
 #'
 #' @param trim.names Under the default (`TRUE`), this function extracts the most
 #'   specific taxonomic rank of organism.
@@ -31,12 +34,16 @@ utils::globalVariables(c("features", "scores"))
 #'   Options are "plain", "italic", "bold", or "bold.italic". The default is
 #'   `"plain"`.
 #'
-#' @param ... Additional arguments passed to `geom_text()`
+#' @param ... Additional arguments passed to `geom_text()` (not used for
+#'   results with more than two classes)
 #'
 #' @return
 #' Function returns plot of effect size scores produced by `lefser`.
 #' Positive scores represent the biomarker is more abundant in class '1'.
 #' Negative scores represent the biomarker is more abundant in class '0'.
+#' For results with more than two classes all scores are positive: the bars
+#' are grouped and colored by the class in which the biomarker is most
+#' abundant, and the feature labels are on the axis.
 #'
 #' @examples
 #' example("lefser")
@@ -44,6 +51,9 @@ utils::globalVariables(c("features", "scores"))
 #'
 #' # Plot with italicized feature labels
 #' lefserPlot(res_class, label.font.face = "italic", label.font.color = "red")
+#'
+#' # More than two classes
+#' lefserPlot(res_multiclass)
 #'
 #' @export
 lefserPlot <- function(
@@ -60,6 +70,15 @@ lefserPlot <- function(
 
     df <- .trunc(df, trim.names)
     classes <- attr(df, "classes")
+    ## subsetting the results drops the attribute: use the 'class' column
+    if (is.null(classes) && length(unique(stats::na.omit(df$class))) > 2L)
+        classes <- sort(unique(stats::na.omit(df$class)))
+    if (length(classes) > 2L) {
+        return(.lefserPlotMulti(
+            df, classes, colors, title,
+            label.font.size, label.font.color, label.font.face
+        ))
+    }
     colors <- .selectPalette(colors)
 
     ## Create the `class` column
@@ -129,4 +148,58 @@ lefserPlot <- function(
         coord_flip()
 
     return(plt)
+}
+
+## Bar plot for results with more than two classes: scores are all positive,
+## so the bars are grouped and colored by the enriched class
+.lefserPlotMulti <- function(
+    df, classes, colors, title,
+    label.font.size, label.font.color, label.font.face
+) {
+    colors <- setNames(.selectPalette(colors, n = length(classes)), classes)
+    df <- as.data.frame(df)
+    df$class <- factor(df$class, levels = classes)
+    ## Top to bottom: classes in level order, scores decreasing
+    df <- df[order(df$class, -df$scores), , drop = FALSE]
+    df$order <- factor(rev(seq_len(nrow(df))))
+
+    ggplot(df, aes(.data$order, .data$scores, width = 0.75)) +
+        geom_bar(
+            stat = "identity",
+            aes(fill = .data$class),
+            color = "black",
+            linewidth = 0.3
+        ) +
+        scale_x_discrete(breaks = df$order, labels = df$features) +
+        scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
+        scale_fill_manual(values = colors, drop = FALSE) +
+        ylab("LDA SCORE (log 10)") +
+        ggtitle(title) +
+        theme_void() +
+        theme(
+            axis.title.x = element_text(size = 11),
+            axis.text.x = element_text(vjust = 0.7, size = 9),
+            axis.text.y = element_text(
+                hjust = 1,
+                size = label.font.size * ggplot2::.pt,
+                color = label.font.color,
+                face = label.font.face,
+                margin = margin(r = 4)
+            ),
+            legend.position = "top",
+            legend.title = element_blank(),
+            legend.key.height = unit(0.07, "cm"),
+            legend.key.width = unit(0.6, "cm"),
+            panel.grid.major.x = element_line(
+                color = "grey",
+                linewidth = 0.5,
+                linetype = "dotted"
+            ),
+            panel.grid.minor.x = element_line(
+                color = "grey",
+                linewidth = 0.5,
+                linetype = "dotted"
+            )
+        ) +
+        coord_flip()
 }
