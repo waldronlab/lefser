@@ -113,9 +113,6 @@ all pairs of classes. These scores are all positive, and the \code{class} column
 gives the class with the highest mean abundance of the feature. Running
 \code{lefser()} on each pair of classes separately is a different analysis and
 gives different results.
-
-Of the plotting functions, only \code{\link[=lefserPlot]{lefserPlot()}} supports results with more
-than two classes.
 }
 
 \examples{

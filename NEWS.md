@@ -10,9 +10,8 @@ algorithm: pairwise Wilcoxon Rank-Sum Tests between classes, combined
 according to the new `multiclass` argument (`"one-against-all"` or
 `"one-against-one"`), and LDA scores that are the maximum over all pairs of
 classes. Scores are all positive in this case and the `class` column gives the
-enriched class. `lefserPlot()` plots these results; `lefserClades()`,
-`lefserPlotClad()` and `lefserPlotFeat()` do not support more than two classes
-yet (#17)
+enriched class. `lefserClades()`, `lefserPlot()`, `lefserPlotClad()` and
+`lefserPlotFeat()` also support more than two classes (#17, #115)
 * `lefser()` drops unused factor levels of `classCol`
 
 ## Minor improvements and bug fixes

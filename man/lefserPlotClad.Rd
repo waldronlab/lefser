@@ -17,7 +17,9 @@ lefserPlotClad(
 \item{colors}{Colors corresponding to class 0 and 1.
 Options: "c" (colorblind), "l" (lefse), "g" (greyscale).
 Defaults to "c".
-This argument also accepts a character(2) with two color names.}
+This argument also accepts a character(2) with two color names. For
+results with more than two classes, supply one color name per class, in
+the order of the class levels.}
 
 \item{showTipLabels}{Logical. If TRUE, show tip labels. Default is FALSE.}
 
@@ -43,4 +45,9 @@ z14_input <- rowNames2RowData(z14tn_ra)
 
 resCl <- lefserClades(relab = z14_input, classCol = "study_condition")
 ggt <- lefserPlotClad(df = resCl)
+
+## More than two classes: keep the 'adenoma' condition
+z14_input3 <- rowNames2RowData(relativeAb(zeller14[tn, ]))
+resCl3 <- lefserClades(relab = z14_input3, classCol = "study_condition")
+ggt3 <- lefserPlotClad(df = resCl3)
 }

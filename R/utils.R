@@ -138,18 +138,13 @@ get_terminal_nodes <- function(string) {
     return(x)
 }
 
-## The plotting functions other than lefserPlot() only handle two classes
-.stopIfMulticlass <- function(res, fun) {
+## The class levels of a lefser result: the 'classes' attribute, or the
+## 'class' column when the attribute was dropped by subsetting
+.resultClasses <- function(res) {
     classes <- attr(res, "classes")
     if (is.null(classes))
-        classes <- unique(stats::na.omit(res[["class"]]))
-    if (length(classes) > 2L || !is.null(attr(res, "multiclass")))
-        stop(
-            "`", fun, "()` does not support results with more than two ",
-            "classes yet; use `lefserPlot()`.",
-            call. = FALSE
-        )
-    invisible(res)
+        classes <- sort(unique(stats::na.omit(res[["class"]])))
+    classes
 }
 
 #' RowNames to RowData

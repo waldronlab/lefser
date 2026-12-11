@@ -218,8 +218,28 @@ res_strict <- lefser(
 res_strict
 ```
 
-`lefserClades`, `lefserPlotClad`, and `lefserPlotFeat` do not support more
-than two classes yet.
+`lefserPlotFeat` shows the abundance of one feature in all samples, class by
+class.
+
+```{r}
+lefserPlotFeat(res_multi, res_multi$features[[nrow(res_multi)]])
+```
+
+`lefserClades` runs `lefser` at each taxonomic rank, and `lefserPlotClad`
+draws the results as a cladogram. They need the taxonomy in the `rowData`,
+which `rowNames2RowData` creates from MetaPhlAn-style row names. Each point is
+a clade enriched in the class given by its color, and its size shows the LDA
+score.
+
+```{r}
+zeller14_all_tax <- rowNames2RowData(zeller14_all_ra)
+res_clades <- lefserClades(zeller14_all_tax, classCol = "study_condition")
+table(res_clades$Rank, res_clades$class)
+```
+
+```{r fig.height = 7, fig.width = 8}
+lefserPlotClad(res_clades)
+```
 
 # Benchmarking against other tools
 

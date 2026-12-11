@@ -71,8 +71,8 @@ lefserPlot <- function(
     df <- .trunc(df, trim.names)
     classes <- attr(df, "classes")
     ## subsetting the results drops the attribute: use the 'class' column
-    if (is.null(classes) && length(unique(stats::na.omit(df$class))) > 2L)
-        classes <- sort(unique(stats::na.omit(df$class)))
+    if (is.null(classes) && length(.resultClasses(df)) > 2L)
+        classes <- .resultClasses(df)
     if (length(classes) > 2L) {
         return(.lefserPlotMulti(
             df, classes, colors, title,

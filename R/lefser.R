@@ -247,9 +247,6 @@ filterKruskal <- function(relab, class, p.value, method = method,
 #' `lefser()` on each pair of classes separately is a different analysis and
 #' gives different results.
 #'
-#' Of the plotting functions, only [lefserPlot()] supports results with more
-#' than two classes.
-#'
 #' @param relab A [SummarizedExperiment-class][SummarizedExperiment::SummarizedExperiment-class]
 #' with relative abundances in the assay
 #' @param kruskal.threshold numeric(1) The p-value for the Kruskal-Wallis Rank

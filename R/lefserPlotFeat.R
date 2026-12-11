@@ -9,7 +9,9 @@
 #' object.
 #' @param colors Colors corresponding to class 0 and 1.
 #' Options: "c" (colorblind), "l" (lefse), "g" (greyscale). Defaults to "c".
-#' This argument also accepts a character(2) with two color names.
+#' This argument also accepts a character(2) with two color names. With more
+#' than two classes (or subclasses, when the subclass variable is present),
+#' supply one color name per class (or subclass).
 #'
 #' @details
 #' The solid lines represent the mean by class or by class+subclass
@@ -23,6 +25,7 @@
 #' @examples
 #'
 #' data(zeller14)
+#' zeller14_all <- zeller14
 #' zeller14 <- zeller14[, zeller14$study_condition != "adenoma"]
 #' tn <- get_terminal_nodes(rownames(zeller14))
 #' zeller14tn <- zeller14[tn,]
@@ -38,12 +41,28 @@
 #' plot_class <- lefserPlotFeat(res_class, res_class$features[[1]])
 #' plot_subclass <- lefserPlotFeat(res_subclass, res_subclass$features[[2]])
 #'
+#' # (3) More than two classes: keep the 'adenoma' condition
+#' zeller14_all_ra <- relativeAb(zeller14_all[tn, ])
+#' res_multiclass <- lefser(zeller14_all_ra,
+#'                          classCol = "study_condition")
+#' plot_multiclass <- lefserPlotFeat(
+#'     res_multiclass, res_multiclass$features[[nrow(res_multiclass)]]
+#' )
+#'
 lefserPlotFeat <- function(res, fName, colors = c("c", "l", "g")) {
-    .stopIfMulticlass(res, "lefserPlotFeat")
     dat <- .prepareDataHistogram(res = res, fName = fName)
-    refclass <- attr(res, "lclassf")
-    vLinePos <- which(dat$classCol != refclass)[1] - 0.5
-    colVar <- .selectPalette(colors)
+    lclass <- levels(dat$classCol)
+    ## a line before the first sample of each class but the first
+    vLinePos <- vapply(
+        lclass[-1L],
+        function(cl) which(dat$classCol == cl)[1L] - 0.5,
+        numeric(1L)
+    )
+    fillCol <- if ("subclassCol" %in% colnames(dat)) "subclassCol" else
+        "classCol"
+    colVar <- .selectPalette(
+        colors, n = max(2L, length(unique(dat[[fillCol]])))
+    )
     l <- split(dat, dat$classCol)
     # maxYVal <- max(dat$abundance)
     maxYVal <- 1
@@ -86,20 +105,6 @@ lefserPlotFeat <- function(res, fName, colors = c("c", "l", "g")) {
             x = "Samples", y = "Relative abundance",
             title = stringr::str_wrap(fName, whitespace_only = FALSE)
         ) +
-        ggplot2::annotate(
-            geom = "label",
-            x = vals[[levels(dat$classCol)[1]]],
-            y = maxYVal,
-            label = levels(dat$classCol)[1],
-            hjust = 0, vjust = 1
-        ) +
-        ggplot2::annotate(
-            geom = "label",
-            x = vals[[levels(dat$classCol)[2]]],
-            y = maxYVal,
-            label = levels(dat$classCol)[2],
-            hjust = 0, vjust = 1
-        ) +
         ggplot2::geom_vline(xintercept = vLinePos) +
         theme_bw() +
         theme(
@@ -108,6 +113,17 @@ lefserPlotFeat <- function(res, fName, colors = c("c", "l", "g")) {
             panel.grid.major.x = ggplot2::element_blank(),
             legend.title = ggplot2::element_blank()
         )
+    ## a label at the first sample of each class
+    for (cl in lclass) {
+        p <- p +
+            ggplot2::annotate(
+                geom = "label",
+                x = vals[[cl]],
+                y = maxYVal,
+                label = cl,
+                hjust = 0, vjust = 1
+            )
+    }
     for (i in seq_along(sumDat)) {
         p <- p +
             ggplot2::geom_segment(
@@ -188,7 +204,9 @@ lefserPlotFeat <- function(res, fName, colors = c("c", "l", "g")) {
             values_to = "abundance"
         ) |>
         dplyr::left_join(sampleData, by = "sample")
-    dat[[classCol]] <- forcats::fct_relevel(dat[[classCol]], refclass)
+    dat[[classCol]] <- droplevels(
+        forcats::fct_relevel(dat[[classCol]], refclass)
+    )
 
     if (is.null(subclassCol)) {
         dat <- dat |>
