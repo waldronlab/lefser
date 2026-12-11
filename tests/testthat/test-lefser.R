@@ -137,3 +137,19 @@ test_that("ldaFunction correctly identifies classes and calculates scores", {
     )
     expect_equal(rev_scores, -lda_scores, tolerance = 1e-8)
 })
+
+test_that("subclass Wilcoxon tests work with equal subclass sizes", {
+    class <- factor(rep(c("A", "B"), each = 20))
+    subclass <- factor(rep(rep(c("x", "y"), each = 10), 2))
+    relab <- rbind(f1 = c(101:120, 1:20), f2 = rep(c(1:10, 10:1), 2))
+    colnames(relab) <- paste0("s", seq_len(40))
+    res <- lefser:::fillPmatZmat(class, subclass, relab, 0.05, "none")
+    expect_identical(rownames(res), "f1")
+    ## different sizes between the classes, equal within each class
+    class <- factor(rep(c("A", "B"), c(20, 14)))
+    subclass <- factor(c(rep(c("x", "y"), each = 10), rep(c("x", "y"), each = 7)))
+    relab <- rbind(f1 = c(101:120, 1:14), f2 = c(1:10, 10:1, 1:7, 7:1))
+    colnames(relab) <- paste0("s", seq_len(34))
+    res <- lefser:::fillPmatZmat(class, subclass, relab, 0.05, "none")
+    expect_identical(rownames(res), "f1")
+})

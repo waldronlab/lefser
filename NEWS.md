@@ -1,3 +1,11 @@
+# lefser 1.24.4
+
+## Minor improvements and bug fixes
+
+* Fixed the subclass Wilcoxon Rank-Sum Tests in `lefser()` failing with
+`invalid class "IndependenceProblem" object` when the subclasses had the same
+number of samples within each class
+
 # lefser 1.24.3
 
 ## Minor improvements and bug fixes

@@ -29,10 +29,11 @@ fillPmatZmat <- function(class, subclass, relab_sub, p.threshold, method) {
     ## "pval_mat" and "z_mat" matrices
     ssubclass <- seq_along(levels(subclass))
     iters <- expand.grid(ssubclass, ssubclass + length(ssubclass))
-    inds <- apply(
-        iters,
-        1L,
-        function(x) unlist(whichlist[x], use.names = FALSE)
+    ## lapply() rather than apply(), which simplifies the result to a matrix
+    ## when all comparisons have the same number of samples
+    inds <- lapply(
+        seq_len(nrow(iters)),
+        function(i) unlist(whichlist[unlist(iters[i, ])], use.names = FALSE)
     )
 
     z_mat <- pval_mat <- matrix(
