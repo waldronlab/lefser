@@ -19,6 +19,8 @@ knitr::opts_chunk$set(comment = "#>",
                       message = FALSE, 
                       warning = FALSE, 
                       eval = TRUE)
+## The phyloseq chunks are only evaluated when phyloseq is installed
+has_phyloseq <- requireNamespace("phyloseq", quietly = TRUE)
 ```
 
 # Overview
@@ -232,7 +234,7 @@ implementation of *LEfSe* is available [here][].
 When using `phyloseq` objects, we recommend to extract the data and create a
 `SummarizedExperiment` object as follows:
 
-```{r warning=FALSE}
+```{r warning=FALSE, eval=has_phyloseq}
 library(phyloseq)
 library(SummarizedExperiment)
 
@@ -252,7 +254,7 @@ SummarizedExperiment(assays = list(counts = counts), colData = coldata)
 
 You may also consider using `convertFromPhyloseq` from 
 the `mia` package.
-```{r}
+```{r eval=has_phyloseq}
 mia::convertFromPhyloseq(kostic)
 ```
 
