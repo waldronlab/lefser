@@ -63,7 +63,7 @@ test_that("lefserClades and lefserPlotClad support more than two classes (#115)"
 
     ggt <- expect_no_warning(lefserPlotClad(df = resClades3))
     expect_s3_class(ggt, "ggtree")
-    built <- ggplot2::ggplot_build(ggt)
+    expect_no_error(ggplot2::ggplot_build(ggt))
     ## points are filled by the enriched class
     expect_setequal(
         stats::na.omit(unique(ggt$data$sample)), unique(resClades3$class)
