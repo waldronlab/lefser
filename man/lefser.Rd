@@ -101,6 +101,27 @@ to relative abundances. The \code{checkAbundances} argument enables checking the
 data for presence of relative abundances and can be turned off by setting
 the argument to \code{FALSE}.
 }
+\section{Subclasses}{
+
+When \code{subclassCol} is given, every subclass of one class is compared with
+every subclass of the other class with the Wilcoxon Rank-Sum Test. As in
+LEfSe, a feature is kept when all of these tests are significant and the
+medians of the two groups differ in the same direction in all of the
+comparisons. Features that are absent from most samples can have
+significant tests while the medians are all zero, and these are not kept.
+
+Two details are inherited from LEfSe. The first comparison sets the
+direction and its medians may be equal; in that case the feature is kept
+only when the class that sorts first is higher in all of the other
+comparisons. Classes and subclasses are sorted by name in code point order
+for this purpose (upper case before lower case, e.g., "CRC" before
+"control"), whatever the order of the factor levels.
+
+One LEfSe rule is not implemented: LEfSe skips the Wilcoxon Rank-Sum Test
+and uses only the medians when a subclass has fewer than 10 samples
+(\code{--min_c}), so results can differ from LEfSe for small subclasses.
+}
+
 \section{More than two classes}{
 
 When \code{classCol} has more than two levels, the analysis follows the
