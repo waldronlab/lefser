@@ -7,7 +7,9 @@
 #' @param colors Colors corresponding to class 0 and 1.
 #' Options: "c" (colorblind), "l" (lefse), "g" (greyscale).
 #' Defaults to "c".
-#' This argument also accepts a character(2) with two color names.
+#' This argument also accepts a character(2) with two color names. For
+#' results with more than two classes, supply one color name per class, in
+#' the order of the class levels.
 #' @param showTipLabels Logical. If TRUE, show tip labels. Default is FALSE.
 #' @param showNodeLabels  Label's to be shown in the tree.
 #' Options: "p" = phylum, "c" = class, "o" = order,
@@ -43,7 +45,6 @@ lefserPlotClad <- function(
             call. = FALSE
         )
     }
-    .stopIfMulticlass(df, "lefserPlotClad")
     tree <- attr(df, "tree")
     if (!inherits(tree, "phylo") || !length(tree$tip.label)) {
         stop(
@@ -64,19 +65,29 @@ lefserPlotClad <- function(
         )
     }
 
-    colors <- .selectPalette(colors)
-    controlVar <- attr(df, "lclassf")
-    caseVar <- attr(df, "case")
-
-    res <- df |>
-        mutate(
-            sample = case_when(
-                ## This assumes positive values always mean enriched in
-                ## the case condition.
-                .data[["scores"]] > 0 ~ .env[["caseVar"]],
-                TRUE ~ .env[["controlVar"]]
+    classes <- .resultClasses(df)
+    if (length(classes) > 2L) {
+        ## More than two classes: scores are all positive, so the enriched
+        ## class comes from the 'class' column
+        colors <- .selectPalette(colors, n = length(classes))
+        fillBreaks <- classes
+        res <- mutate(df, sample = .data[["class"]])
+    } else {
+        colors <- .selectPalette(colors)
+        controlVar <- attr(df, "lclassf")
+        caseVar <- attr(df, "case")
+        fillBreaks <- c(controlVar, caseVar)
+        res <- df |>
+            mutate(
+                sample = case_when(
+                    ## This assumes positive values always mean enriched in
+                    ## the case condition.
+                    .data[["scores"]] > 0 ~ .env[["caseVar"]],
+                    TRUE ~ .env[["controlVar"]]
+                )
             )
-        ) |>
+    }
+    res <- res |>
         mutate(abs = abs(.data[["scores"]])) |>
         as.data.frame()
 
@@ -153,7 +164,7 @@ lefserPlotClad <- function(
         ) +
         ggtree::scale_fill_manual(
             values = colors,
-            breaks = c(controlVar, caseVar),
+            breaks = fillBreaks,
             name = "Sample",
             na.value = NA
         ) +

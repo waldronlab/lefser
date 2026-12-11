@@ -17,7 +17,9 @@ lefserPlotClad(
 \item{colors}{Colors corresponding to class 0 and 1.
 Options: "c" (colorblind), "l" (lefse), "g" (greyscale).
 Defaults to "c".
-This argument also accepts a character(2) with two color names.}
+This argument also accepts a character(2) with two color names. For
+results with more than two classes, supply one color name per class, in
+the order of the class levels.}
 
 \item{showTipLabels}{Logical. If TRUE, show tip labels. Default is FALSE.}
 

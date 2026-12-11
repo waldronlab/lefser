@@ -216,8 +216,14 @@ res_strict <- lefser(
 res_strict
 ```
 
-`lefserClades`, `lefserPlotClad`, and `lefserPlotFeat` do not support more
-than two classes yet.
+`lefserPlotFeat` shows the abundance of one feature in all samples, class by
+class.
+
+```{r}
+lefserPlotFeat(res_multi, res_multi$features[[nrow(res_multi)]])
+```
+
+`lefserClades` and `lefserPlotClad` also accept more than two classes.
 
 # Benchmarking against other tools
 

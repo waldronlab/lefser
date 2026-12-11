@@ -263,13 +263,15 @@ test_that("lefser supports more than two classes (#17)", {
         lefserPlot(res, colors = c("red", "blue", "orange")), "ggplot"
     )
     expect_error(lefserPlot(res, colors = c("red", "blue")), "3 color names")
-    expect_error(
-        lefserPlotFeat(res, res$features[1L]), "more than two classes"
-    )
-    expect_error(
-        lefserClades(rowNames2RowData(z3), classCol = "study_condition"),
-        "more than two classes"
-    )
+    ## lefserPlotFeat: a label per class and a line between classes (#115)
+    pf <- expect_no_warning(lefserPlotFeat(res, res$features[1L]))
+    expect_s3_class(pf, "ggplot")
+    built <- ggplot2::ggplot_build(pf)
+    geoms <- vapply(pf$layers, function(l) class(l$geom)[1L], character(1L))
+    expect_equal(sum(geoms == "GeomLabel"), 3L)
+    expect_equal(nrow(built$data[[which(geoms == "GeomVline")]]), 2L)
+    pf_sub <- lefserPlotFeat(res_sub, res_sub$features[1L])
+    expect_no_error(ggplot2::ggplot_build(pf_sub))
 })
 
 test_that("filterWilcoxon combines the pairwise class comparisons", {

@@ -15,7 +15,9 @@ object.}
 
 \item{colors}{Colors corresponding to class 0 and 1.
 Options: "c" (colorblind), "l" (lefse), "g" (greyscale). Defaults to "c".
-This argument also accepts a character(2) with two color names.}
+This argument also accepts a character(2) with two color names. With more
+than two classes (or subclasses, when the subclass variable is present),
+supply one color name per class (or subclass).}
 }
 \value{
 A ggplot object.

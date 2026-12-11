@@ -13,9 +13,7 @@
 #' strain). Use [rowNames2RowData()] to create these columns from
 #' MetaPhlAn-style rownames.
 #'
-#' @param \ldots Additional arguments passed to `lefser`. `classCol` must
-#' refer to a variable with two levels: more than two classes are not
-#' supported yet.
+#' @param \ldots Additional arguments passed to `lefser`
 #'
 #' @return An object of class 'lefser_df_clades', "lefser_df", and 'data.frame'.
 #'
@@ -38,16 +36,6 @@
 #' resCl <- lefserClades(relab = z14_input, classCol = "study_condition")
 #'
 lefserClades <- function(relab, ...) {
-    classCol <- list(...)[["classCol"]]
-    if (is.null(classCol)) classCol <- "CLASS"
-    classf <- SummarizedExperiment::colData(relab)[[classCol]]
-    if (nlevels(droplevels(as.factor(classf))) > 2L) {
-        stop(
-            "`lefserClades()` does not support more than two classes yet; ",
-            "use `lefser()`.",
-            call. = FALSE
-        )
-    }
     se <- .selectTaxRanks(relab)
     se <- .appendRankLetter(se)
     l <- .dropFeatures(se)
@@ -95,6 +83,15 @@ lefserClades <- function(relab, ...) {
         purrr::map(~ attr(.x, "case")) |>
         unlist(use.names = FALSE) |>
         unique()
+    ## all class levels, also those without enriched features
+    classesVar <- resL |>
+        purrr::map(~ attr(.x, "classes")) |>
+        unlist(use.names = FALSE) |>
+        unique()
+    multiclassVar <- resL |>
+        purrr::map(~ attr(.x, "multiclass")) |>
+        unlist(use.names = FALSE) |>
+        unique()
     classArgVar <- resL |>
         purrr::map(~ attr(.x, "class_arg")) |>
         unlist(use.names = FALSE) |>
@@ -111,6 +108,8 @@ lefserClades <- function(relab, ...) {
     attr(res, "tree") <- .toTree(pathStrings)
     attr(res, "lclassf") <- controlVar
     attr(res, "case") <- caseVar
+    attr(res, "classes") <- classesVar
+    attr(res, "multiclass") <- multiclassVar
     attr(res, "inputSE") <- seL
     attr(res, "class_arg") <- classArgVar
     attr(res, "subclass_arg") <- subclassArgVar
