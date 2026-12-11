@@ -25,6 +25,7 @@
 #' @examples
 #'
 #' data(zeller14)
+#' zeller14_all <- zeller14
 #' zeller14 <- zeller14[, zeller14$study_condition != "adenoma"]
 #' tn <- get_terminal_nodes(rownames(zeller14))
 #' zeller14tn <- zeller14[tn,]
@@ -39,6 +40,14 @@
 #'                     subclassCol = "age_category")
 #' plot_class <- lefserPlotFeat(res_class, res_class$features[[1]])
 #' plot_subclass <- lefserPlotFeat(res_subclass, res_subclass$features[[2]])
+#'
+#' # (3) More than two classes: keep the 'adenoma' condition
+#' zeller14_all_ra <- relativeAb(zeller14_all[tn, ])
+#' res_multiclass <- lefser(zeller14_all_ra,
+#'                          classCol = "study_condition")
+#' plot_multiclass <- lefserPlotFeat(
+#'     res_multiclass, res_multiclass$features[[nrow(res_multiclass)]]
+#' )
 #'
 lefserPlotFeat <- function(res, fName, colors = c("c", "l", "g")) {
     dat <- .prepareDataHistogram(res = res, fName = fName)

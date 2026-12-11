@@ -35,6 +35,11 @@
 #'
 #' resCl <- lefserClades(relab = z14_input, classCol = "study_condition")
 #'
+#' ## More than two classes: keep the 'adenoma' condition
+#' z14_input3 <- rowNames2RowData(relativeAb(zeller14[tn, ]))
+#' resCl3 <- lefserClades(relab = z14_input3, classCol = "study_condition")
+#' table(resCl3$Rank, resCl3$class)
+#'
 lefserClades <- function(relab, ...) {
     se <- .selectTaxRanks(relab)
     se <- .appendRankLetter(se)
@@ -59,19 +64,32 @@ lefserClades <- function(relab, ...) {
         BiocGenerics::rownames(seVar) <- newRowNames
         seVar
     })
+    ## lefser() repeats the same messages at every rank: show the message
+    ## about the outcome variable once, then one line per rank
+    shownOutcome <- FALSE
     resL <- purrr::imap(seL, function(x, idx, ...) {
-        message(
-            "\n>>>> Running lefser at the ", idx, " level.",
-            " <<<<"
-        )
-        withCallingHandlers(
-            lefser(relab = x,...),
+        res <- withCallingHandlers(
+            lefser(relab = x, ...),
             warning = function(w) {
                 if (grepl("relativeAb", w$message)) {
                     invokeRestart("muffleWarning")
                 }
+            },
+            message = function(m) {
+                msg <- conditionMessage(m)
+                if (grepl("^The outcome variable is specified", msg)) {
+                    if (shownOutcome) invokeRestart("muffleMessage")
+                    shownOutcome <<- TRUE
+                } else if (grepl("^No significant features found", msg)) {
+                    invokeRestart("muffleMessage")
+                }
             }
         )
+        message(
+            "  ", idx, ": ", nrow(res),
+            if (identical(nrow(res), 1L)) " feature" else " features"
+        )
+        res
     },
     ...
     )

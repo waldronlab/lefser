@@ -32,6 +32,11 @@
 #'
 #' resCl <- lefserClades(relab = z14_input, classCol = "study_condition")
 #' ggt <- lefserPlotClad(df = resCl)
+#'
+#' ## More than two classes: keep the 'adenoma' condition
+#' z14_input3 <- rowNames2RowData(relativeAb(zeller14[tn, ]))
+#' resCl3 <- lefserClades(relab = z14_input3, classCol = "study_condition")
+#' ggt3 <- lefserPlotClad(df = resCl3)
 lefserPlotClad <- function(
     df,
     colors = c("c", "l", "g"),

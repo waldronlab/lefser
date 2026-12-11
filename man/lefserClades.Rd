@@ -21,7 +21,7 @@ An object of class 'lefser_df_clades', "lefser_df", and 'data.frame'.
 }
 \description{
 \code{lefesrCaldes} Agglomerates the features abundance at different
-taxonomic ranks using \link[mia:agglomerate-methods]{mia::splitByRanks}
+taxonomic ranks using \link[mia:splitByRanks]{mia::splitByRanks}
 and performs lefser at each rank. The analysis is run at the species,
 genus, family, order, class, and phylum levels.
 }
@@ -39,5 +39,10 @@ z14tn_ra <- relativeAb(z14tn)
 z14_input <- rowNames2RowData(z14tn_ra)
 
 resCl <- lefserClades(relab = z14_input, classCol = "study_condition")
+
+## More than two classes: keep the 'adenoma' condition
+z14_input3 <- rowNames2RowData(relativeAb(zeller14[tn, ]))
+resCl3 <- lefserClades(relab = z14_input3, classCol = "study_condition")
+table(resCl3$Rank, resCl3$class)
 
 }
