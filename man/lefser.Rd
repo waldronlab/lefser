@@ -15,6 +15,7 @@ lefser(
   trim.names = FALSE,
   checkAbundances = TRUE,
   method = "none",
+  multiclass = c("one-against-all", "one-against-one"),
   ...
 )
 }
@@ -27,14 +28,16 @@ Sum Test (default 0.05). If multiple hypothesis testing is performed, this
 threshold is applied to corrected p-values.}
 
 \item{wilcox.threshold}{numeric(1) The p-value for the Wilcoxon Rank-Sum Test
-when 'subclassCol' is present (default 0.05). If multiple hypothesis testing is
+when 'subclassCol' is present or 'classCol' has more than two levels
+(default 0.05). If multiple hypothesis testing is
 performed, this threshold is applied to corrected p-values.}
 
 \item{lda.threshold}{numeric(1) The effect size threshold (default 2.0).}
 
 \item{classCol}{character(1) Column name in \code{colData(relab)} indicating
 class, usually a factor with two levels (e.g., \code{c("cases", "controls")};
-default "CLASS").}
+default "CLASS"). More than two levels are supported (see the 'More than
+two classes' section). Unused factor levels are dropped.}
 
 \item{subclassCol}{character(1) Optional column name in \code{colData(relab)}
 indicating the subclasses, usually a factor with two levels (e.g.,
@@ -57,6 +60,14 @@ option for multiple testing. For multiple pairwise comparisons, each comparison
 is adjusted separately. Options are "holm", "hochberg", "hommel",
 "bonferroni", "BH", "BY", "fdr" (synonym for "BH"), and "none".}
 
+\item{multiclass}{character(1) Only used when \code{classCol} has more than two
+levels: how the pairwise Wilcoxon Rank-Sum Test results are combined.
+With \code{"one-against-all"} (default, less strict), a feature is kept when at
+least one class differs from all of the other classes. With
+\code{"one-against-one"} (more strict), a feature is kept only when every pair
+of classes differs. These correspond to \verb{-y 0} and \verb{-y 1} in the LEfSe
+command line tool.}
+
 \item{\ldots}{Additional inputs to lower level functions (not used).}
 }
 \value{
@@ -65,18 +76,20 @@ The function returns a \code{data.frame} with columns:
 \item{features}{the feature names}
 \item{scores}{the LDA scores (log 10); negative scores indicate
 enrichment in the first (reference) level of \code{classCol}, and positive
-scores in the second level}
+scores in the second level. With more than two classes, all scores are
+positive}
 \item{class}{the level of \code{classCol} in which the feature is enriched
-(\code{NA} for a score of exactly zero)}
+(\code{NA} for a score of exactly zero). With more than two classes, the
+class with the highest mean abundance of the feature}
 \item{pvalue}{the Kruskal-Wallis test p-value, adjusted according to
 \code{method}}
 }
 }
 \description{
 Perform a LEfSe analysis: the function carries out differential analysis
-between two sample classes for multiple features and uses linear discriminant analysis
+between two or more sample classes for multiple features and uses linear discriminant analysis
 to establish their effect sizes. Subclass information for each class can be incorporated
-into the analysis (see examples). Features with large differences between two sample classes
+into the analysis (see examples). Features with large differences between sample classes
 are identified as biomarkers.
 }
 \details{
@@ -88,6 +101,23 @@ to relative abundances. The \code{checkAbundances} argument enables checking the
 data for presence of relative abundances and can be turned off by setting
 the argument to \code{FALSE}.
 }
+\section{More than two classes}{
+
+When \code{classCol} has more than two levels, the analysis follows the
+multi-class LEfSe algorithm. The Kruskal-Wallis test compares all classes
+at once. Each pair of classes is then compared with the Wilcoxon Rank-Sum
+Test (subclass by subclass when \code{subclassCol} is given), and \code{multiclass}
+sets how the pairwise results are combined. A single LDA model is fit to
+all classes, and the score of a feature is the largest of its scores over
+all pairs of classes. These scores are all positive, and the \code{class} column
+gives the class with the highest mean abundance of the feature. Running
+\code{lefser()} on each pair of classes separately is a different analysis and
+gives different results.
+
+Of the plotting functions, only \code{\link[=lefserPlot]{lefserPlot()}} supports results with more
+than two classes.
+}
+
 \examples{
 data(zeller14)
 zeller14 <- zeller14[, zeller14$study_condition != "adenoma"]
@@ -103,5 +133,14 @@ res_subclass <- lefser(
     relab = zeller14tn_ra,
     classCol = "study_condition",
     subclassCol = "age_category"
+)
+
+# (3) More than two classes
+data(zeller14)
+zeller14tn3 <- zeller14[get_terminal_nodes(rownames(zeller14)), ]
+zeller14tn3_ra <- relativeAb(zeller14tn3)
+res_multiclass <- lefser(
+    relab = zeller14tn3_ra,
+    classCol = "study_condition"
 )
 }

@@ -191,3 +191,140 @@ test_that("pvalue is reported with trim.names = TRUE (#56)", {
     expect_false(anyNA(res$pvalue))
     expect_true(all(res$pvalue < 0.05))
 })
+
+test_that("lefser supports more than two classes (#17)", {
+    z3 <- zeller14[get_terminal_nodes(rownames(zeller14)), ]
+    z3 <- relativeAb(z3)
+    classes <- levels(factor(z3$study_condition))
+    expect_length(classes, 3L)
+
+    expect_message(
+        res <- lefser(z3, classCol = "study_condition"),
+        "with 3 classes"
+    )
+    expect_s3_class(res, "lefser_df")
+    expect_gt(nrow(res), 0L)
+    expect_equal(colnames(res), c("features", "scores", "class", "pvalue"))
+    ## unsigned scores, with the enriched class in the 'class' column
+    expect_true(all(res$scores >= 2))
+    expect_true(all(res$class %in% classes))
+    expect_identical(attr(res, "classes"), classes)
+    expect_identical(attr(res, "multiclass"), "one-against-all")
+    ## class = the class with the highest mean abundance
+    means <- vapply(classes, function(cl) {
+        rowMeans(assay(z3)[res$features, z3$study_condition == cl, drop = FALSE])
+    }, numeric(nrow(res)))
+    expect_identical(res$class, classes[apply(means, 1L, which.max)])
+    ## p-values are from the Kruskal-Wallis test of all classes
+    kw <- apply(assay(z3)[res$features, ], 1L, function(x)
+        kruskal.test(x ~ z3$study_condition)$p.value)
+    expect_equal(res$pvalue, unname(kw))
+
+    ## the strict strategy keeps a subset of the features
+    res_strict <- suppressMessages(lefser(
+        z3, classCol = "study_condition", multiclass = "one-against-one",
+        lda.threshold = 0
+    ))
+    res_all <- suppressMessages(lefser(
+        z3, classCol = "study_condition", lda.threshold = 0
+    ))
+    expect_lt(nrow(res_strict), nrow(res_all))
+    expect_true(all(res_strict$features %in% res_all$features))
+
+    ## with subclasses
+    res_sub <- suppressMessages(lefser(
+        z3, classCol = "study_condition", subclassCol = "age_category",
+        lda.threshold = 0
+    ))
+    expect_true(all(res_sub$features %in% res_all$features))
+    expect_lte(nrow(res_sub), nrow(res_all))
+
+    ## plots
+    expect_s3_class(lefserPlot(res), "ggplot")
+    built <- ggplot2::ggplot_build(lefserPlot(res))
+    expect_equal(nrow(built$data[[1L]]), nrow(res))
+    ## subsetting drops the attributes; the 'class' column is used instead
+    expect_equal(
+        nrow(ggplot2::ggplot_build(lefserPlot(res[-1L, ]))$data[[1L]]),
+        nrow(res) - 1L
+    )
+    ## a single feature passing the tests
+    one <- suppressMessages(lefser(
+        z3, classCol = "study_condition", multiclass = "one-against-one"
+    ))
+    expect_equal(nrow(one), 1L)
+    z3na <- z3
+    z3na$study_condition[1L] <- NA
+    expect_error(
+        suppressWarnings(lefser(z3na, classCol = "study_condition")),
+        "missing values"
+    )
+    expect_s3_class(
+        lefserPlot(res, colors = c("red", "blue", "orange")), "ggplot"
+    )
+    expect_error(lefserPlot(res, colors = c("red", "blue")), "3 color names")
+    expect_error(
+        lefserPlotFeat(res, res$features[1L]), "more than two classes"
+    )
+    expect_error(
+        lefserClades(rowNames2RowData(z3), classCol = "study_condition"),
+        "more than two classes"
+    )
+})
+
+test_that("filterWilcoxon combines the pairwise class comparisons", {
+    class <- factor(rep(c("A", "B", "C"), each = 20))
+    ## deterministic values: B and C interleave in 'onlyA'
+    relab <- rbind(
+        onlyA = c(101:120, seq(1, 39, by = 2), seq(2, 40, by = 2)),
+        allDiffer = c(101:120, 51:70, 1:20),
+        none = c(seq(1, 58, by = 3), seq(2, 59, by = 3), seq(3, 60, by = 3))
+    )
+    colnames(relab) <- paste0("s", seq_len(60))
+    oaa <- lefser:::filterWilcoxon(
+        class, NULL, relab, p.threshold = 0.05, method = "none",
+        multiclass = "one-against-all"
+    )
+    expect_identical(rownames(oaa), c("onlyA", "allDiffer"))
+    oao <- lefser:::filterWilcoxon(
+        class, NULL, relab, p.threshold = 0.05, method = "none",
+        multiclass = "one-against-one"
+    )
+    expect_identical(rownames(oao), "allDiffer")
+})
+
+test_that("ldaFunction gives the maximum pairwise score for 3 classes", {
+    set.seed(17)
+    dat <- data.frame(
+        f1 = c(rnorm(20, 10), rnorm(20, 5), rnorm(20, 0)),
+        f2 = c(rnorm(20, 0), rnorm(20, 0), rnorm(20, 3)),
+        class = factor(rep(c("A", "B", "C"), each = 20))
+    )
+    scores <- lefser:::ldaFunction(dat, levels(dat$class))
+    expect_named(scores, c("f1", "f2"))
+    expect_true(all(scores > 0))
+    ## the most distant pair of classes sets the score
+    pair_scores <- vapply(
+        list(c("A", "B"), c("A", "C"), c("B", "C")),
+        function(pair) {
+            fit <- MASS::lda(class ~ ., data = dat)
+            w <- fit$scaling[, 1] / sqrt(sum(fit$scaling[, 1]^2))
+            LD <- as.matrix(dat[, c("f1", "f2")]) %*% w
+            es <- abs(
+                mean(LD[dat$class == pair[1]]) - mean(LD[dat$class == pair[2]])
+            )
+            (abs(fit$means[pair[1], ] - fit$means[pair[2], ]) + abs(w * es)) / 2
+        },
+        numeric(2L)
+    )
+    expect_equal(unname(scores), unname(apply(pair_scores, 1L, max)))
+})
+
+test_that("subclass Wilcoxon tests work with equal cell sizes", {
+    class <- factor(rep(c("A", "B"), each = 20))
+    subclass <- factor(rep(rep(c("x", "y"), each = 10), 2))
+    relab <- rbind(f1 = c(101:120, 1:20), f2 = rep(c(1:10, 10:1), 2))
+    colnames(relab) <- paste0("s", seq_len(40))
+    res <- lefser:::fillPmatZmat(class, subclass, relab, 0.05, "none")
+    expect_identical(rownames(res), "f1")
+})

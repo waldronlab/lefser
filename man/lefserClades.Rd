@@ -14,7 +14,9 @@ taxonomic ranks (kingdom, phylum, class, order, family, genus, species,
 strain). Use \code{\link[=rowNames2RowData]{rowNames2RowData()}} to create these columns from
 MetaPhlAn-style rownames.}
 
-\item{\ldots}{Additional arguments passed to \code{lefser}}
+\item{\ldots}{Additional arguments passed to \code{lefser}. \code{classCol} must
+refer to a variable with two levels: more than two classes are not
+supported yet.}
 }
 \value{
 An object of class 'lefser_df_clades', "lefser_df", and 'data.frame'.

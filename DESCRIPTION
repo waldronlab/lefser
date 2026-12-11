@@ -4,7 +4,7 @@ Title: R implementation of the LEfSE method for microbiome biomarker discovery
 Description: lefser is the R implementation of the popular microbiome 
   biomarker discovery too, LEfSe. It uses the Kruskal-Wallis test, 
   Wilcoxon-Rank Sum test, and Linear Discriminant Analysis to find biomarkers 
-  from two-level classes (and optional sub-classes).
+  from classes with two or more levels (and optional sub-classes).
 Version: 1.25.4
 Date: 2026-11-23
 Authors@R: c(
@@ -27,6 +27,7 @@ Depends:
   R (>= 4.5.0)
 Imports:
     coin,
+    grDevices,
     MASS,
     ggplot2 (>= 3.4.0),
     S4Vectors,

@@ -92,10 +92,12 @@ get_terminal_nodes <- function(string) {
 }
 
 ## A function for selecting colors for the plots
-.selectPalette <- function(x) {
+.selectPalette <- function(x, n = 2L) {
     stopifnot(is.character(x))
     if (identical(x, c("c", "l", "g")))
         x <- x[1L]
+    if (n > 2L)
+        return(.selectPaletteMulti(x, n))
     if (identical(length(x), 1L))
         x <- switch(
             x,
@@ -110,6 +112,44 @@ get_terminal_nodes <- function(string) {
     if (!identical(length(x), 2L))
         stop("'colors' must be of length 2", call. = FALSE)
     return(x)
+}
+
+## Colors for more than two classes
+.selectPaletteMulti <- function(x, n) {
+    if (identical(length(x), 1L) && x %in% c("colorblind", "c")) {
+        okabe <- grDevices::palette.colors(palette = "Okabe-Ito")[-1L]
+        ## the colorblind palette has eight colors
+        x <- if (n > length(okabe))
+            grDevices::hcl.colors(n, palette = "Dark 3")
+        else
+            unname(okabe[seq_len(n)])
+    } else if (identical(length(x), 1L) && x %in% c("lefser", "l")) {
+        x <- grDevices::hcl.colors(n, palette = "Dark 3")
+        x[seq_len(2L)] <- c("red", "forestgreen")
+    } else if (identical(length(x), 1L) && x %in% c("greyscale", "g")) {
+        x <- grDevices::grey.colors(n, start = 0.2, end = 0.85)
+    }
+    if (!identical(length(x), as.integer(n)))
+        stop(
+            "'colors' must be one of \"c\", \"l\", \"g\", or ", n,
+            " color names (one per class)",
+            call. = FALSE
+        )
+    return(x)
+}
+
+## The plotting functions other than lefserPlot() only handle two classes
+.stopIfMulticlass <- function(res, fun) {
+    classes <- attr(res, "classes")
+    if (is.null(classes))
+        classes <- unique(stats::na.omit(res[["class"]]))
+    if (length(classes) > 2L || !is.null(attr(res, "multiclass")))
+        stop(
+            "`", fun, "()` does not support results with more than two ",
+            "classes yet; use `lefserPlot()`.",
+            call. = FALSE
+        )
+    invisible(res)
 }
 
 #' RowNames to RowData

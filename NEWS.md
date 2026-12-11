@@ -5,9 +5,21 @@
 * `lefser()` results now include a `class` column (the class in which each
 feature is enriched) and a `pvalue` column (the Kruskal-Wallis p-value,
 adjusted according to `method`), as in the LEfSe command line output (#56)
+* `lefser()` supports more than two classes, following the multi-class LEfSe
+algorithm: pairwise Wilcoxon Rank-Sum Tests between classes, combined
+according to the new `multiclass` argument (`"one-against-all"` or
+`"one-against-one"`), and LDA scores that are the maximum over all pairs of
+classes. Scores are all positive in this case and the `class` column gives the
+enriched class. `lefserPlot()` plots these results; `lefserClades()`,
+`lefserPlotClad()` and `lefserPlotFeat()` do not support more than two classes
+yet (#17)
+* `lefser()` drops unused factor levels of `classCol`
 
 ## Minor improvements and bug fixes
 
+* Fixed the subclass Wilcoxon Rank-Sum Tests in `lefser()` failing when all
+class and subclass combinations had the same number of samples; subclasses
+absent from a class are now skipped
 * `lefserClades()` gives an informative error when the `rowData` lacks
 taxonomy, and `lefserPlotClad()` checks that its input has a taxonomic tree
 matching the features (#70)
