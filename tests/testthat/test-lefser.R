@@ -30,11 +30,12 @@ test_that("lefser and lefserPlot work", {
     withr::with_seed(1, 
       results2 <- lefser(zellersubra, classCol = "study_condition", subclassCol = "age_category")
     )
-    expect_equal(nrow(results2), 15)
+    ## the same 11 features as LEfSe 1.1.2 (#116)
+    expect_equal(nrow(results2), 11)
     expect_equal(results2$scores,
-                 c(-3.795320, -3.700813, -3.521247, -3.154544, -3.126245,
-                   -3.082713, -2.962662,  2.141700,  2.286564,  2.431915,
-                   2.579108,  2.706471, 2.834329,  2.941230,  3.336170), 
+                 c(-3.795433, -3.700955, -3.521588, -3.157249, -3.130102,
+                   -3.085788, -2.509644, -2.051811,  2.391415,  2.728276,
+                   3.336650),
                  tolerance = tol)
     
     expect_equal(colnames(results), c("features", "scores", "class", "pvalue"))
@@ -61,9 +62,19 @@ test_that("lefser and lefserPlot work", {
     expect_true(checkEnding(
         results2, nrow(results2), "features", "s__Oscillibacter_unclassified"
     ))
+    ## the features selected by LEfSe 1.1.2 (#116)
     expect_true(all(
-        mapply(endsWith, results2$features[14:15], c(
-            "t__GCF_000147675",
+        mapply(endsWith, results2$features, c(
+            "t__GCF_000159975",
+            "t__GCF_000173975",
+            "t__Streptococcus_salivarius_unclassified",
+            "t__GCF_000173455",
+            "t__GCF_000153885",
+            "t__GCF_000185525",
+            "t__Streptococcus_infantis_unclassified",
+            "t__Streptococcus_sanguinis_unclassified",
+            "t__GCF_000242155",
+            "t__Clostridium_symbiosum_unclassified",
             "s__Oscillibacter_unclassified"
         ))
     ))
@@ -329,4 +340,70 @@ test_that("subclass Wilcoxon tests work with equal cell sizes", {
     colnames(relab) <- paste0("s", seq_len(40))
     res <- lefser:::fillPmatZmat(class, subclass, relab, 0.05, "none")
     expect_identical(rownames(res), "f1")
+})
+
+test_that("subclass comparisons use the direction of the medians (#116)", {
+    class <- factor(rep(c("A", "B"), each = 20))
+    subclass <- factor(rep(rep(c("x", "y"), each = 10), 2))
+    ## mostly zeros with a few large values in class A: the Wilcoxon tests are
+    ## significant but the medians are zero in every class and subclass
+    sparse <- c(rep(c(rep(0, 6), 5:8), 2), rep(0, 20))
+    relab <- rbind(
+        consistent = c(101:120, 1:20),
+        ## A.x is above and A.y is below both subclasses of B
+        opposite = c(101:110, 1:10, 51:60, 61:70),
+        zeroMedians = sparse
+    )
+    colnames(relab) <- paste0("s", seq_len(40))
+    ## all of the Wilcoxon tests are significant
+    pvals <- vapply(
+        list(c(1:10, 21:30), c(1:10, 31:40), c(11:20, 21:30), c(11:20, 31:40)),
+        function(index) {
+            lefser:::wilcox_pstats(relab, class = class, index = index)[
+                "pvalue",
+            ]
+        },
+        numeric(3L)
+    )
+    expect_true(all(pvals < 0.1))
+    pass <- lefser:::.wilcoxPass(class, subclass, relab, 0.05, "none")
+    expect_identical(pass, c(TRUE, FALSE, FALSE))
+    ## the order of the class levels does not matter
+    class_rev <- factor(class, levels = c("B", "A"))
+    expect_identical(
+        lefser:::.wilcoxPass(class_rev, subclass, relab, 0.05, "none"), pass
+    )
+    ## The first comparison (A.x against B.x) may have equal medians: the
+    ## feature is then kept only when the class that sorts first is higher in
+    ## the other comparisons
+    tieA <- c(rep(10, 6), 50:53, 101:110, rep(10, 10), (1:10) / 10)
+    tieB <- c(rep(10, 10), (1:10) / 10, rep(10, 6), 50:53, 101:110)
+    tied <- rbind(firstHigher = tieA, firstLower = tieB)
+    colnames(tied) <- colnames(relab)
+    expect_identical(
+        lefser:::.wilcoxPass(class, subclass, tied, 0.05, "none"),
+        c(TRUE, FALSE)
+    )
+    ## the tie is not in the first comparison when the subclasses swap names
+    swapped <- factor(ifelse(subclass == "x", "y", "x"))
+    expect_identical(
+        lefser:::.wilcoxPass(class, swapped, tied, 0.05, "none"),
+        c(FALSE, FALSE)
+    )
+    ## classes are sorted in code point order ("CRC" before "control"),
+    ## whatever the order of the factor levels
+    for (lev in list(c("CRC", "control"), c("control", "CRC"))) {
+        class2 <- factor(rep(c("CRC", "control"), each = 20), levels = lev)
+        expect_identical(
+            lefser:::.wilcoxPass(class2, subclass, tied, 0.05, "none"),
+            c(TRUE, FALSE)
+        )
+    }
+    ## a single comparison (no subclasses) only needs a significant test, so
+    ## 'zeroMedians' passes; 'opposite' is not significant when pooled
+    one <- factor(rep("all", 40))
+    expect_identical(
+        lefser:::.wilcoxPass(class, one, relab, 0.05, "none"),
+        c(TRUE, FALSE, TRUE)
+    )
 })

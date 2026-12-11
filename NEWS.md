@@ -1,5 +1,17 @@
 # lefser 1.26.0
 
+## Significant user-visible changes
+
+* With `subclassCol`, `lefser()` now uses the medians of the subclasses to
+check that all subclass comparisons have the same direction, and drops
+features whose medians are equal, as LEfSe does. Previously the sign of the
+Wilcoxon statistic was used, which kept sparse features with significant
+tests and medians of zero. `lefser()` now selects fewer features in analyses
+with subclasses. On the `zeller14` example at an LDA threshold of 0 it selects
+11 features, the same as LEfSe 1.1.2, where it selected 18 before. LEfSe's
+rule for subclasses with fewer than 10 samples is not implemented; see the
+'Subclasses' section of `?lefser` (#116)
+
 ## New features
 
 * `lefser()` results now include a `class` column (the class in which each

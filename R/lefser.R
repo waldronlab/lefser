@@ -51,20 +51,27 @@ filterWilcoxon <- function(
 }
 
 ## Which features (rows) differ between two classes in all of the
-## subclass-by-subclass Wilcoxon Rank-Sum Tests, with a consistent direction
+## subclass-by-subclass Wilcoxon Rank-Sum Tests, with a consistent direction.
+## As in LEfSe (test_rep_wilcoxon_r in lefse.py), the direction of a
+## comparison is that of the two medians. The first comparison sets the
+## direction; every other comparison must have the same direction and medians
+## that differ. LEfSe sorts the classes and subclasses by name (code point
+## order), which is reproduced here because the first comparison is special.
 .wilcoxPass <- function(class, subclass, relab_sub, p.threshold, method) {
     ## sample indices of each comparison: every subclass of the first class
     ## against every subclass of the second class
-    lclass <- levels(class)
+    lclass <- sort(levels(class), method = "radix")
     subclasses <- lapply(
         setNames(nm = lclass),
-        function(cl) levels(droplevels(subclass[class == cl]))
+        function(cl) {
+            sort(levels(droplevels(subclass[class == cl])), method = "radix")
+        }
     )
     iters <- expand.grid(
         subclasses[[1L]], subclasses[[2L]], stringsAsFactors = FALSE
     )
     inds <- lapply(seq_len(nrow(iters)), function(i) {
-        c(
+        list(
             which(class == lclass[1L] & subclass == iters[i, 1L]),
             which(class == lclass[2L] & subclass == iters[i, 2L])
         )
@@ -73,30 +80,43 @@ filterWilcoxon <- function(
     if (!length(inds)) return(rep(FALSE, nrow(relab_sub)))
 
     ## uses Wilcoxon rank-sum test to test for significant differential abundances between
-    ## subclasses of one class against subclasses of the other class; results are saved in
-    ## "pval_mat" and "z_mat" matrices
-    z_mat <- pval_mat <- matrix(
+    ## subclasses of one class against subclasses of the other class; the
+    ## p-values are saved in "pval_mat". "less_mat" and "tie_mat" record
+    ## whether the median of the first class is lower than or equal to the
+    ## median of the second class
+    pval_mat <- matrix(
         NA,
         nrow = nrow(relab_sub),
         ncol = length(inds),
         dimnames = list(rownames(relab_sub), NULL)
     )
+    less_mat <- tie_mat <- pval_mat
+    rowMedians <- function(index) {
+        apply(relab_sub[, index, drop = FALSE], 1L, stats::median)
+    }
     for (i in seq_along(inds)) {
-        results <- wilcox_pstats(relab_sub, class = class, index = inds[[i]])
+        results <- wilcox_pstats(
+            relab_sub, class = class, index = unlist(inds[[i]])
+        )
         pval_mat[, i] <- stats::p.adjust(results["pvalue", ], method = method)
-        z_mat[, i] <- results["statistic", ]
+        median1 <- rowMedians(inds[[i]][[1L]])
+        median2 <- rowMedians(inds[[i]][[2L]])
+        less_mat[, i] <- median1 < median2
+        tie_mat[, i] <- median1 == median2
     }
 
     ## converts "pval_mat" into boolean matrix "logical_pval_mat" where
-    ## p-values <= wilcoxon.threshold
-    logical_pval_mat <- !is.na(pval_mat) & pval_mat <= p.threshold * 2.0
+    ## p-values < 2 * wilcoxon.threshold, as in LEfSe
+    logical_pval_mat <- !is.na(pval_mat) & pval_mat < p.threshold * 2.0
 
-    ## determines which rows (features) have all p-values<=0.05
-    ## and selects such rows from the matrix of z-statistics
+    ## determines which rows (features) have all significant p-values
     sub <- rowSums(logical_pval_mat) == ncol(logical_pval_mat)
-    ## confirms that z-statistics of a row all have the same sign
-    same_sign <- abs(rowSums(z_mat)) == rowSums(abs(z_mat))
-    unname(sub & !is.na(same_sign) & same_sign)
+    ## confirms that the medians of all comparisons after the first differ,
+    ## in the direction of the first comparison
+    others_less <- less_mat[, -1L, drop = FALSE]
+    same_direction <- rowSums(others_less != less_mat[, 1L]) == 0L &
+        rowSums(tie_mat[, -1L, drop = FALSE]) == 0L
+    unname(sub & !is.na(same_direction) & same_direction)
 }
 
 ## ensures that more than half of the values in each for each feature are unique
@@ -234,6 +254,25 @@ filterKruskal <- function(relab, class, p.value, method = method,
 #' to relative abundances. The `checkAbundances` argument enables checking the
 #' data for presence of relative abundances and can be turned off by setting
 #' the argument to `FALSE`.
+#'
+#' @section Subclasses:
+#' When `subclassCol` is given, every subclass of one class is compared with
+#' every subclass of the other class with the Wilcoxon Rank-Sum Test. As in
+#' LEfSe, a feature is kept when all of these tests are significant and the
+#' medians of the two groups differ in the same direction in all of the
+#' comparisons. Features that are absent from most samples can have
+#' significant tests while the medians are all zero, and these are not kept.
+#'
+#' Two details are inherited from LEfSe. The first comparison sets the
+#' direction and its medians may be equal; in that case the feature is kept
+#' only when the class that sorts first is higher in all of the other
+#' comparisons. Classes and subclasses are sorted by name in code point order
+#' for this purpose (upper case before lower case, e.g., "CRC" before
+#' "control"), whatever the order of the factor levels.
+#'
+#' One LEfSe rule is not implemented: LEfSe skips the Wilcoxon Rank-Sum Test
+#' and uses only the medians when a subclass has fewer than 10 samples
+#' (`--min_c`), so results can differ from LEfSe for small subclasses.
 #'
 #' @section More than two classes:
 #' When `classCol` has more than two levels, the analysis follows the
