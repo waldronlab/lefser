@@ -11,22 +11,32 @@ export(rowNames2RowData)
 import(SummarizedExperiment)
 import(ggplot2)
 importFrom(MASS,lda)
-importFrom(coin,pvalue)
-importFrom(coin,statistic)
-importFrom(coin,wilcox_test)
-importFrom(dplyr,arrange)
-importFrom(dplyr,case_when)
-importFrom(dplyr,mutate)
-importFrom(dplyr,relocate)
-importFrom(dplyr,row_number)
+importFrom(coin,
+  pvalue,
+  statistic,
+  wilcox_test
+)
+importFrom(dplyr,
+  arrange,
+  case_when,
+  mutate,
+  relocate,
+  row_number
+)
 importFrom(ggtree,"%<+%")
-importFrom(methods,as)
-importFrom(methods,is)
-importFrom(stats,kruskal.test)
-importFrom(stats,reorder)
-importFrom(stats,rnorm)
-importFrom(stats,setNames)
+importFrom(methods,
+  as,
+  is
+)
+importFrom(stats,
+  kruskal.test,
+  reorder,
+  rnorm,
+  setNames
+)
 importFrom(testthat,capture_warnings)
-importFrom(utils,combn)
-importFrom(utils,head)
-importFrom(utils,tail)
+importFrom(utils,
+  combn,
+  head,
+  tail
+)
