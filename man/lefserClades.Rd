@@ -21,7 +21,7 @@ An object of class 'lefser_df_clades', "lefser_df", and 'data.frame'.
 }
 \description{
 \code{lefesrCaldes} Agglomerates the features abundance at different
-taxonomic ranks using \link[mia:splitByRanks]{mia::splitByRanks}
+taxonomic ranks using \link[mia:agglomerate-methods]{mia::splitByRanks}
 and performs lefser at each rank. The analysis is run at the species,
 genus, family, order, class, and phylum levels.
 }
