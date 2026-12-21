@@ -18,5 +18,8 @@ jobs:
       rcmdcheck_error_on: 'warning'
       bioccheck_error_on: 'error'
       enable_pkgdown: true
+      # Temporary: phyloseq (Suggests) is missing from the Bioconductor devel
+      # repository. Remove once it is available again.
+      force_suggests: false
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
