@@ -1,5 +1,5 @@
 <!-- badges: start -->
-![build](https://github.com/waldronlab/lefser/workflows/build/badge.svg)
+[![Bioconductor CI](https://github.com/waldronlab/lefser/actions/workflows/ci.yml/badge.svg?branch=devel)](https://github.com/waldronlab/lefser/actions/workflows/ci.yml)
 [![Codecov test coverage](https://codecov.io/gh/waldronlab/lefser/branch/devel/graph/badge.svg)](https://codecov.io/gh/waldronlab/lefser?branch=devel)
 <!-- badges: end -->
 
